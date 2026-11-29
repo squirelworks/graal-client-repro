@@ -377,6 +377,8 @@ jobs:
       needs.javagraal.result != 'failure' && needs.zelda-online1.result != 'failure' &&
       needs.zelda-online2.result != 'failure' && needs.graalgb.result != 'failure'
     runs-on: ubuntu-latest
+    outputs:
+      zips: ${{ steps.publish.outputs.zips }}
     env:
       PUBLISH: ${{ inputs.publish }}
       GH_TOKEN: ${{ github.token }}
@@ -393,6 +395,7 @@ jobs:
           pattern: release-all-*
           merge-multiple: true
       - name: One release with every client
+        id: publish
         run: |
           F="$DELPHI"
           [ "$JAVAGRAAL" = yes ] && F="$F javagraal-2000"
@@ -417,6 +420,7 @@ jobs:
             gh release create "$VERSION" $ZIPS $DRAFT --title "$TITLE" \
               --notes-file notes.md --target "$GITHUB_SHA"
           fi
+          printf 'zips=%s\n' "${ZIPS//$'\n'/ }" >> "$GITHUB_OUTPUT"
 
   releases-md:
     # Points RELEASES.md at what this run released, so its table stays the
@@ -431,6 +435,7 @@ jobs:
       - uses: actions/checkout@v5
       - name: Update RELEASES.md
         env:
+          ZIPS: ${{ needs.release.outputs.zips }}
           DELPHI: ${{ needs.plan.outputs.delphi }}
           JAVAGRAAL: ${{ needs.plan.outputs.javagraal }}
           ZELDA1: ${{ needs.plan.outputs.zelda1 }}

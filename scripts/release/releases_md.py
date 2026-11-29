@@ -1,15 +1,12 @@
 #!/usr/bin/env python3
 """Point RELEASES.md at a new release of some clients.
 
-    python3 -I scripts/release/releases_md.py v0.0.3 graal-2.05r2-GNW03081 ...
+    ZIPS='dist/<published-zip> ...' python3 -I scripts/release/releases_md.py v0.0.3 graal-2.05r2-GNW03081 ...
 
-RELEASES.md has one row per client with its newest release. For each
-folder named, this rewrites that row's Level, Release and Download cells to
-the given version (with a Linux link next to each Windows one). Every client of a version is in ONE release, tagged
-with the version itself (v0.0.4), and each zip is named
-<folder>-<version>[-os].zip, so the links follow from it. Rows of clients not named are
-left alone, so the table stays "the newest release of each client". It also
-moves the snapshot date to today. Does nothing if there is no RELEASES.md.
+RELEASES.md has one row per client with its newest release. Update a selected
+client only if the release job uploaded at least one ZIP for it. The ZIPS
+manifest holds space-separated archive paths from this run. Update the
+snapshot date when rows change. Does nothing if there is no RELEASES.md.
 """
 import datetime
 import os
@@ -19,31 +16,44 @@ import sys
 BASE = 'https://github.com/squirelworks/graal-client-repro/releases'
 
 
-def update(text, version, folders, today):
+ZIP_LABELS = (
+    ('-linux.zip', 'Linux'),
+    ('-windows.zip', 'Windows'),
+    ('-macos-arm64.zip', 'macOS (Apple silicon)'),
+    ('-macos-x86_64.zip', 'macOS (Intel)'),
+    ('.zip', 'zip'),
+)
+
+
+def update(text, version, folders, today, zips):
+    names = {os.path.basename(zip_path) for zip_path in zips}
+    downloads = {}
+    for folder in folders:
+        prefix = f'{folder}-{version}'
+        links = [
+            f'[{label}]({BASE}/download/{version}/{prefix}{suffix})'
+            for suffix, label in ZIP_LABELS if prefix + suffix in names
+        ]
+        if links:
+            downloads[folder] = ' · '.join(links)
     level = version[1:] if version.startswith('v') else version
     out = []
     done = set()
     for line in text.split('\n'):
-        for f in folders:
+        for f, links in downloads.items():
             if line.startswith('|') and f'[`{f}`]' in line:
                 cells = line.split('|')
                 # | Client | Folder | Token | Rebuilt from | Level | Release | Download | Notes |
                 if len(cells) >= 9:
                     cells[5] = f' {level} '
                     cells[6] = f' [{version}]({BASE}/tag/{version}) '
-                    cells[7] = re.sub(r'/download/[^/)]+/' + re.escape(f) + r'-v[0-9]+(?:\.[0-9]+)*',
-                                      f'/download/{version}/{f}-{version}', cells[7])
-                    # a client with no release yet gets both links
-                    if '/download/' not in cells[7]:
-                        cells[7] = f' [Windows]({BASE}/download/{version}/{f}-{version}-windows.zip) '
-                    # a Delphi client ships a Linux zip next to its Windows one
-                    w = re.search(r'\[Windows\]\(([^)]*)-windows\.zip\)', cells[7])
-                    if w and '[Linux]' not in cells[7]:
-                        cells[7] = cells[7].replace('[Windows]', f'[Linux]({w.group(1)}-linux.zip) · [Windows]', 1)
+                    cells[7] = f' {links} '
                     line = '|'.join(cells)
                     done.add(f)
                 break
         out.append(line)
+    if not done:
+        return text, done
     text = '\n'.join(out)
     # the Level key names every level the table uses
     out = []
@@ -65,13 +75,18 @@ def main():
         return 0
     with open(path, encoding='utf-8') as f:
         text = f.read()
-    text, done = update(text, version, folders, datetime.date.today().isoformat())
-    with open(path, 'w', encoding='utf-8') as f:
-        f.write(text)
+    zips = os.environ.get('ZIPS', '').split()
+    if not zips:
+        print('ZIPS must list the ZIPs uploaded by the release job', file=sys.stderr)
+        return 2
+    text, done = update(text, version, folders, datetime.date.today().isoformat(), zips)
+    if done:
+        with open(path, 'w', encoding='utf-8') as f:
+            f.write(text)
     missing = sorted(set(folders) - done)
     print(f'RELEASES.md: {len(done)} rows now at {version}')
     if missing:
-        print('no row for: ' + ' '.join(missing))
+        print('no updated row for: ' + ' '.join(missing))
     return 0
 
 
