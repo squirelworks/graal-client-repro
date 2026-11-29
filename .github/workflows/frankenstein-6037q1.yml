@@ -1,0 +1,206 @@
+name: frankenstein-6037q1
+
+# Community experimental client (frankenstein-6037q1/): a v6.037 host with
+# v5.120 Graal3D folded in, UDP left enabled. Scaffold only until a real
+# client exists. Separate from frankenstein/ (v6.113) and from its workflow.
+#
+# Separate from ci.yml, macos.yml, and release-all.yml. Path filters keep
+# this workflow off other clients' pulls and pushes, including
+# frankenstein/**. release-all.yml does not call this file. Releases use
+# the tag prefix frankenstein-6037q1-v (frankenstein-6037q1-v0.0.1) and are
+# drafts until someone publishes them.
+#
+# The build job compiles frankenstein-6037q1 (common/cpp/quattro on the
+# 6.03r7 row plus the 5.12 Graal3D link from common/cpp/graal3dengine) on
+# macOS, Linux and Windows and runs its loopback test. The test also draws
+# the conformance worlds with the OpenGL renderer and the software one and
+# compares them (FRANK_REQUIRE_GL: no skipping): Mesa llvmpipe on Linux,
+# Apple's OpenGL (on Metal) on the Apple Silicon macOS runner, Mesa's
+# opengl32.dll on Windows. A short bench of both renderers is logged.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'frankenstein-6037q1/**'
+      - 'common/cpp/quattro/**'
+      - 'common/cpp/graal3dengine/src/**'
+      - 'common/cpp/graal3dengine/render/**'
+      - 'common/cpp/gs2/*.cpp'
+      - 'common/cpp/gs2/*.hpp'
+      - 'common/torque/gui/*.cpp'
+      - 'common/torque/gui/*.hpp'
+      - '.github/workflows/frankenstein-6037q1.yml'
+  pull_request:
+    paths:
+      - 'frankenstein-6037q1/**'
+      - 'common/cpp/quattro/**'
+      - 'common/cpp/graal3dengine/src/**'
+      - 'common/cpp/graal3dengine/render/**'
+      - 'common/cpp/gs2/*.cpp'
+      - 'common/cpp/gs2/*.hpp'
+      - 'common/torque/gui/*.cpp'
+      - 'common/torque/gui/*.hpp'
+      - '.github/workflows/frankenstein-6037q1.yml'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Three-part version to draft-release, e.g. v0.0.1 (empty = build only)
+        required: false
+        default: ''
+      publish:
+        description: Publish straight away (no = draft)
+        type: choice
+        options: ['yes', 'no']
+        default: 'no'
+
+concurrency:
+  group: frankenstein-6037q1-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: build (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # macOS first: the Graal3D test build.
+          - os: macos-15
+            name: macos
+          - os: ubuntu-latest
+            name: linux
+          - os: windows-latest
+            name: windows
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install zlib, bzip2 and Xlib (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y g++ make zlib1g-dev libbz2-dev libx11-dev libegl1 libgl1-mesa-dri
+      - uses: msys2/setup-msys2@v2
+        if: runner.os == 'Windows'
+        with:
+          msystem: UCRT64
+          update: true
+          install: make mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-zlib mingw-w64-ucrt-x86_64-bzip2 mingw-w64-ucrt-x86_64-mesa
+      - name: Build and test (macOS, Linux)
+        if: runner.os != 'Windows'
+        shell: bash
+        env:
+          FRANK_REQUIRE_GL: '1'
+          FRANK_TEST_SHOTS: ${{ github.workspace }}/gl-mismatch
+          # macOS: one universal program, Apple Silicon and Intel, macOS 11+.
+          MAC_ARCH: ${{ runner.os == 'macOS' && '-arch arm64 -arch x86_64 -mmacosx-version-min=11.0' || '' }}
+        run: frankenstein-6037q1/test.sh
+      - name: Check the universal program, and run its Intel half (macOS)
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -eu
+          P=build/frankenstein-6037q1/frankenstein-6037q1
+          lipo -info "$P"
+          lipo "$P" -verify_arch arm64 x86_64
+          codesign -v "$P" || codesign -s - -f "$P"
+          # The Intel half under Rosetta, if the runner has it (not fatal).
+          if arch -x86_64 /usr/bin/true 2>/dev/null; then
+            arch -x86_64 "$P" --bench cube --renderer software --seconds 1
+          else
+            echo "no Rosetta on this runner: the Intel half is checked by lipo only"
+          fi
+      - name: Build and test (Windows)
+        if: runner.os == 'Windows'
+        shell: msys2 {0}
+        env:
+          FRANK_REQUIRE_GL: '1'
+          FRANK_TEST_SHOTS: ${{ github.workspace }}/gl-mismatch
+        run: |
+          # The runner has no OpenGL 3.2 driver: Mesa's opengl32.dll stands in.
+          export FRANK_GL_LIBRARY="$(cygpath -w /ucrt64/bin/opengl32.dll)"
+          # Mesa on its CPU rasteriser, not D3D12 on the runner's Basic Render Driver.
+          export GALLIUM_DRIVER=llvmpipe
+          frankenstein-6037q1/test.sh
+      - name: Frames that differed between the renderers
+        if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: gl-mismatch-${{ matrix.name }}
+          path: gl-mismatch/
+          if-no-files-found: ignore
+      - name: Bench, OpenGL against software (macOS, Linux)
+        if: always() && runner.os != 'Windows'
+        shell: bash
+        run: frankenstein-6037q1/build/frankenstein-6037q1 --bench all --seconds 1 --compare
+      - name: Bench, OpenGL against software (Windows)
+        if: always() && runner.os == 'Windows'
+        shell: msys2 {0}
+        run: |
+          export FRANK_GL_LIBRARY="$(cygpath -w /ucrt64/bin/opengl32.dll)"
+          # Mesa on its CPU rasteriser, not D3D12 on the runner's Basic Render Driver.
+          export GALLIUM_DRIVER=llvmpipe
+          frankenstein-6037q1/build/frankenstein-6037q1.exe --bench all --seconds 1 --compare
+      - uses: actions/upload-artifact@v6
+        with:
+          name: frankenstein-6037q1-${{ matrix.name }}
+          path: build/frankenstein-6037q1/
+
+  release:
+    needs: build
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.version != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: frankenstein-6037q1-*
+          path: dist-in
+      - name: Pack macOS, Linux, and Windows zips
+        env:
+          IN_VERSION: ${{ inputs.version }}
+        run: |
+          set -eu
+          V="$IN_VERSION"
+          case "$V" in
+            v*.*.*.*) echo "version must be three parts, like v0.0.1"; exit 1 ;;
+            v[0-9]*.[0-9]*.[0-9]*) ;;
+            *) echo "version must look like v0.0.1"; exit 1 ;;
+          esac
+          mkdir -p dist
+          for spec in macos linux windows; do
+            src="dist-in/frankenstein-6037q1-$spec"
+            test -s "$src/MANIFEST.txt"
+            grep -q '^name: frankenstein-6037q1$' "$src/MANIFEST.txt"
+            grep -q '^base: v6.037$' "$src/MANIFEST.txt"
+            grep -q '^udp: enabled$' "$src/MANIFEST.txt"
+            stage="dist/frankenstein-6037q1-$V-$spec"
+            mkdir -p "$stage"
+            cp -a "$src/." "$stage/"
+            cp frankenstein-6037q1/README.md frankenstein-6037q1/RELEASE_NOTES.md frankenstein-6037q1/VERSION \
+              frankenstein-6037q1/release/QUICKSTART.md "$stage/"
+            if [ "$spec" = windows ]; then
+              cp frankenstein-6037q1/release/play.bat "$stage/"
+            else
+              cp frankenstein-6037q1/release/play.command "$stage/"
+              chmod +x "$stage/play.command" "$stage/frankenstein-6037q1"
+            fi
+            (cd dist && zip -qr "frankenstein-6037q1-$V-$spec.zip" "frankenstein-6037q1-$V-$spec")
+          done
+          (cd dist && sha256sum -- *.zip > SHA256SUMS && cat SHA256SUMS)
+          echo "TAG_NAME=frankenstein-6037q1-$V" >> "$GITHUB_ENV"
+          echo "TITLE=Frankenstein 6.037 $V" >> "$GITHUB_ENV"
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.TAG_NAME }}
+          name: ${{ env.TITLE }}
+          body_path: frankenstein-6037q1/RELEASE_NOTES.md
+          target_commitish: ${{ github.sha }}
+          draft: ${{ inputs.publish != 'yes' }}
+          files: |
+            dist/*.zip
+            dist/SHA256SUMS
+          make_latest: false
