@@ -5,10 +5,10 @@
 
 namespace Quattro::World {
 
-std::vector<ItemCell> layout_items(const WeaponList& list, int width, int height, const ImageSize& image,
+std::vector<ItemCell> layout_items(const WeaponList& list, int width, const ImageSize& image,
                                    const TextWidth& text, int label_h) {
   std::vector<ItemCell> cells;
-  const int right = width - kItemCellsRight, bottom = height - kItemCellsBottom;
+  const int right = width - kItemCellsRight;
   int x = kItemCellsLeft, y = kItemCellsTop, row_h = 0;
   const auto& ws = list.list();
   for (size_t i = 0; i < ws.size(); ++i) {
@@ -28,7 +28,6 @@ std::vector<ItemCell> layout_items(const WeaponList& list, int width, int height
       y += row_h;
       row_h = 0;
     }
-    if (y + c.h > bottom) break;  // past the bottom: not drawn (no scroll arrows yet)
     c.x = x;
     c.y = y;
     x += c.w;
@@ -36,6 +35,15 @@ std::vector<ItemCell> layout_items(const WeaponList& list, int width, int height
     cells.push_back(c);
   }
   return cells;
+}
+
+int item_scroll_offset(const std::vector<ItemCell>& cells, int selected, int height) {
+  const int bottom = height - kItemCellsBottom;
+  for (const auto& cell : cells) {
+    if (cell.index == selected)
+      return std::clamp(cell.y + cell.h - bottom, 0, cell.y - kItemCellsTop);
+  }
+  return 0;
 }
 
 int move_in_items(const std::vector<ItemCell>& cells, int selected, int dir) {

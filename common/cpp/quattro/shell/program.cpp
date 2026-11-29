@@ -1637,7 +1637,7 @@ void Program::combat_effects() {
 
 std::vector<World::ItemCell> Program::item_cells() const {
   return World::layout_items(
-      weapons_, canvas_.width(), canvas_.height(),
+      weapons_, canvas_.width(),
       [this](const std::string& name) -> std::pair<int, int> {
         const Draw::Image* img = assets_ ? assets_->image(name) : nullptr;
         return img ? std::pair<int, int>{img->width, img->height} : std::pair<int, int>{0, 0};
@@ -1674,11 +1674,16 @@ void Program::draw_item_list() {
   // The window's own colours were not read; a dark panel with a light frame.
   canvas_.fill_rect(win, {0, 0, 64, 200});
   canvas_.frame_rect(win, {255, 255, 255, 255});
-  for (const auto& c : item_cells()) {
+  const auto cells = item_cells();
+  const int selected = weapons_.selected_index();
+  const int scroll = World::item_scroll_offset(cells, selected, h);
+  for (const auto& c : cells) {
+    const int y = c.y - scroll;
+    if (y < World::kItemCellsTop || y + c.h > h - World::kItemCellsBottom) continue;
     const World::Weapon& wp = weapons_.list()[static_cast<size_t>(c.index)];
-    if (c.index == weapons_.selected_index()) canvas_.fill_rect({c.x, c.y, c.w, c.h}, {255, 212, 128, 255});
+    if (c.index == selected) canvas_.fill_rect({c.x, y, c.w, c.h}, {255, 212, 128, 255});
     const Draw::Image* img = wp.image.empty() ? nullptr : assets_->image(wp.image);
-    int ix = c.x + (c.w - c.image_w) / 2, iy = c.y + 5;
+    int ix = c.x + (c.w - c.image_w) / 2, iy = y + 5;
     if (img)
       canvas_.blit(*img, ix, iy);
     else

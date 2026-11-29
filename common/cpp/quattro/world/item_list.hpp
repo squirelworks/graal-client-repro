@@ -18,8 +18,8 @@
 //
 // On 6.x servers the item list is usually a GS2 GUI script the server sends
 // (Graal_analysis protocol/v6x-clients.md); this window is what the client
-// shows itself. Folders ('/' in a name) and the scroll arrows are not
-// drawn yet; cells past the bottom are left out.
+// shows itself. Keyboard navigation scrolls to reveal the selected cell.
+// Folders ('/' in a name) and scroll controls are not drawn.
 #pragma once
 
 #include "weapons.hpp"
@@ -41,8 +41,11 @@ struct ItemCell {
 using ImageSize = std::function<std::pair<int, int>(const std::string&)>;
 using TextWidth = std::function<int(const std::string&)>;
 
-std::vector<ItemCell> layout_items(const WeaponList& list, int width, int height, const ImageSize& image,
+std::vector<ItemCell> layout_items(const WeaponList& list, int width, const ImageSize& image,
                                    const TextWidth& text, int label_h = 16);
+
+// Vertical viewport offset needed to reveal the selected cell.
+int item_scroll_offset(const std::vector<ItemCell>& cells, int selected, int height);
 
 // The cell an arrow (0 up, 1 left, 2 down, 3 right) moves to from the
 // selected weapon's cell; -1 when there is none that way.
