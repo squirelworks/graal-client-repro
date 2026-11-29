@@ -758,16 +758,27 @@ void test_item_list() {
   auto img = [](const std::string& n) { return n == "wbomb1.png" ? std::pair<int, int>{30, 20} : std::pair<int, int>{0, 0}; };
   auto text = [](const std::string& t) { return static_cast<int>(t.size()) * 8; };
   // 640 wide: the cells run from x 48 to 592.
-  auto cells = layout_items(w, 640, 480, img, text);
+  auto cells = layout_items(w, 640, img, text);
   CHECK(cells.size() == 3 && cells[0].index == 1);  // -System is not listed
   CHECK(cells[0].x == 48 && cells[0].y == 112 && cells[0].w == 42 && cells[0].h == 20 + 16 + 15);
   CHECK(cells[1].x == 90 && cells[1].w == 14 * 8 + 10 && cells[1].h == 32 + 16 + 15);
   CHECK(move_in_items(cells, 3, 1) == 2 && move_in_items(cells, 2, 1) == 1 && move_in_items(cells, 1, 1) == -1);
   CHECK(move_in_items(cells, 1, 3) == 2 && move_in_items(cells, 1, 2) == -1);
   // A narrow window wraps: Bow goes under Bomb, and down from Bomb takes it.
-  cells = layout_items(w, 260, 480, img, text);
+  cells = layout_items(w, 260, img, text);
   CHECK(cells.size() == 3 && cells[2].x == 48 && cells[2].y == 112 + 63);
   CHECK(move_in_items(cells, 1, 2) == 3 && move_in_items(cells, 3, 0) == 1);
+  // At this height the second row starts below the viewport.
+  const int height = 239;
+  const int bottom = height - kItemCellsBottom;
+  CHECK(cells[2].y >= bottom);
+  const int selected = move_in_items(cells, 1, 2);
+  CHECK(selected == 3);
+  const int scroll = item_scroll_offset(cells, selected, height);
+  CHECK(scroll > 0 && cells[2].y - scroll >= kItemCellsTop);
+  CHECK(cells[2].y - scroll + cells[2].h == bottom);
+  CHECK(item_scroll_offset(cells, move_in_items(cells, selected, 0), height) == 0);
+  CHECK(item_scroll_offset(cells, -1, height) == 0);
 }
 }  // namespace
 
