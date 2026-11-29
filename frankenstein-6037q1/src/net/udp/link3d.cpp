@@ -35,6 +35,11 @@ bool Link3D::open(const std::string& host, uint16_t port, const graal3d::LinkLog
   lc.chat3d = [this](const std::string& account, const std::string& text) {
     if (cb_.chat3d) cb_.chat3d(account, text);
   };
+  // Ordinary handshake: keep the shared 5.12 implementation active.
+  // "stupid-idiot handshake" is reserved for the q1-only alternate path.
+  // It is not implemented or enabled until the sequence/extra-argument
+  // hypothesis has been reconciled with the decoded capture. Do not infer
+  // alternate wire fields from this experimental build's name.
   link_ = std::make_unique<graal3d::Link>(login, lc);
   failed_.clear();
   link_->start(now_ms());

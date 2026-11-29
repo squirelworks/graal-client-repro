@@ -5,9 +5,9 @@ rem client as is, e.g.  play.bat --renderer software
 rem Set FRANK_ASSETS to your Graal folder to use its files (default: data\).
 setlocal
 cd /d "%~dp0"
-if "%FRANK_SERVER%"=="" set /p FRANK_SERVER=Server (host:port): 
-if "%FRANK_ACCOUNT%"=="" set /p FRANK_ACCOUNT=Account: 
-if "%FRANK_PASSWORD%"=="" set /p FRANK_PASSWORD=Password (shown as you type): 
+if "%FRANK_SERVER%"=="" set /p "FRANK_SERVER=Server (host:port): "
+if "%FRANK_ACCOUNT%"=="" set /p "FRANK_ACCOUNT=Account: "
+if "%FRANK_PASSWORD%"=="" set /p "FRANK_PASSWORD=Password (shown as you type): "
 if "%FRANK_ASSETS%"=="" set FRANK_ASSETS=%~dp0data
 if not exist "%FRANK_ASSETS%" mkdir "%FRANK_ASSETS%"
 set NAMEARG=
