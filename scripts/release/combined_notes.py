@@ -145,7 +145,8 @@ def anchor(heading):
 
 
 def compact(version, folders, zips):
-    out = [HEADER.format(version=version, release=os.environ.get('RELEASE') or version, repo=REPO),
+    release = os.environ.get('RELEASE') or version
+    out = [HEADER.format(version=version, release=release, repo=REPO),
            "Each client's changes are in its folder's RELEASE_NOTES.md (the notes "
            "for every client together are too long for one GitHub release).\n"]
     frag = anchor(f"What's new in {version}")
@@ -156,7 +157,7 @@ def compact(version, folders, zips):
         n = len([z for z in zips if z.startswith(f'{f}-{version}')])
         line = f'- **{title}** (`{f}`, {build_date(f)}), {track(f)}'
         if section(text, version):
-            line += f': [what\'s new]({REPO}/blob/{version}/{f}/RELEASE_NOTES.md#{frag})'
+            line += f': [what\'s new]({REPO}/blob/{release}/{f}/RELEASE_NOTES.md#{frag})'
         if n:
             line += f', {n} zip' + ('s' if n != 1 else '')
         out.append(line)
