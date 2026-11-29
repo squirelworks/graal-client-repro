@@ -21,8 +21,8 @@ Sharp3D failure. No credential or real endpoint is included here.
 
 ## Inputs required before alternate implementation
 
-- [ ] Exact Claude sequence/extra-argument hypothesis, with its target build.
-- [ ] Mirae's sanitized decoded capture and identity/context, distinguishing
+- [ ] Exact sequence/extra-argument hypothesis, with its target build.
+- [ ] The capture owner's sanitized decoded capture and identity/context, distinguishing
   observed fields from inferred server expectations.
 - [ ] A field-by-field reconciliation against current source and the
   existing `--no-seihai3d` behavior.
