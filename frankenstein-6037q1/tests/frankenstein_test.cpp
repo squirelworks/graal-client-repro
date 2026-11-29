@@ -40,6 +40,64 @@ static int failures = 0;
 
 namespace {
 
+// Synthetic source-contract checks, not a Sharp3D capture or live test.
+// Keep sequence handling separate from the existing optional hello argument.
+void test_ordinary_handshake_fields() {
+  for (uint32_t sequence : {0x400u, 0x1234u}) {
+    for (bool hello : {false, true}) {
+      graal3d::LinkLogin login;
+      login.account = "fixture-account";
+      login.nickname = "fixture-nickname";
+      login.password = "fixture-password";
+      login.connectSequence = sequence;
+      login.seihai3dHello = hello;
+      login.seihai3dCaps = 3;
+      graal3d::Link link(login, {});
+      link.start(0);
+      const auto challenge = link.takeOutgoing();
+      CHECK(challenge.size() == 1);
+      if (challenge.size() != 1) continue;
+      CHECK(challenge[0] == graal3d::fromHex(sequence == 0x400u ? "1a00040000" : "1a34120000"));
+
+      // A response for another sequence is ignored, independent of hello.
+      graal3d::BitWriter wrong;
+      wrong.u8(0x1e);
+      wrong.u32(sequence + 2);
+      for (unsigned i = 0; i < 4; ++i) wrong.u32(i + 1);
+      link.receive(wrong.bytes(), 1);
+      CHECK(link.state() == graal3d::Link::State::Challenging);
+      CHECK(link.takeOutgoing().empty());
+
+      graal3d::BitWriter echoed;
+      echoed.u8(0x1e);
+      echoed.u32(sequence);
+      for (unsigned i = 0; i < 4; ++i) echoed.u32(i + 1);
+      link.receive(echoed.bytes(), 2);
+      CHECK(link.state() == graal3d::Link::State::Connecting);
+      const auto request = link.takeOutgoing();
+      CHECK(request.size() == 1);
+      if (request.size() != 1) continue;
+      graal3d::BitReader r(request[0]);
+      CHECK(r.u8() == 0x20);
+      CHECK(r.u32() == sequence);
+      for (unsigned i = 0; i < 4; ++i) CHECK(r.u32() == i + 1);
+      CHECK(r.string() == "GameConnection");
+      CHECK(r.u32() == 0);
+      CHECK(r.u32() == 0xffffffffu);
+      CHECK(r.string() == "Graal3D");
+      CHECK(r.u32() == 24);
+      CHECK(r.u32() == 24);
+      CHECK(r.string() == login.password);
+      CHECK(r.u32() == (hello ? 3u : 2u));
+      CHECK(r.string() == login.account);
+      CHECK(r.string() == login.nickname);
+      if (hello) CHECK(r.string() == "seihai3d/1/00000003");
+      CHECK(!r.overrun());
+      CHECK(r.left() < 8);  // only the final byte's padding may remain
+    }
+  }
+}
+
 void test_marker() {
   bool is3d = false;
   CHECK(Frank::strip_marker("3 Lab", is3d) == "Lab" && is3d);
@@ -461,6 +519,7 @@ void test_gs2_3d() {
 }  // namespace
 
 int main() {
+  test_ordinary_handshake_fields();
   test_marker();
   test_gs2_3d();
   test_view();
