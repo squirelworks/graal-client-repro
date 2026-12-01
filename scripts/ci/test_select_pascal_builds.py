@@ -26,6 +26,23 @@ class SelectionTests(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertEqual(select_builds([path], self.builds), sorted(self.builds))
 
+    def test_cpp_link_changes_leave_pascal_selection_empty(self):
+        paths = [
+            'common/cpp/graal3dengine/src/link.cpp',
+            'common/cpp/graal3dengine/src/link.hpp',
+            'common/cpp/graal3dengine/tests/link_test.cpp',
+        ]
+        for path in paths:
+            with self.subTest(path=path):
+                self.assertEqual(select_builds([path], self.builds), [])
+        self.assertEqual(select_builds(paths, self.builds), [])
+        self.assertEqual(select_builds(paths + [self.builds[0] + '/src/client.pas'],
+                                       self.builds), [self.builds[0]])
+        self.assertEqual(select_builds(paths + ['common/GSocket.pas'], self.builds),
+                         sorted(self.builds))
+        self.assertEqual(select_builds(['common/cpp/graal3dengine/src/new.cpp'],
+                                       self.builds), sorted(self.builds))
+
     def test_client_source_selects_only_that_client(self):
         self.assertEqual(select_builds([
             self.builds[0] + '/src/client.pas', self.builds[0] + '/tests/test.dpr',
