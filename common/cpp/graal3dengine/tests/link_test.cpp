@@ -53,6 +53,7 @@ struct ClientPacket {
   uint32_t ownSections = 0;
   bool cameraMode = false, cameraFollow = false;
   std::vector<std::pair<int, std::string>> commands;  // class id, command name
+  std::vector<std::array<uint32_t, 3>> connectionMessages;
 };
 
 // `seen`, when given, is the server's copy of the client's object: it
@@ -102,11 +103,65 @@ ClientPacket readClientPacket(const std::string& bytes, const std::map<int, std:
     if (it != events.end() && it->second == "RemoteCommandEvent") {
       const int argc = static_cast<int>(r.bits(5));
       if (argc > 0 && r.bits(2) == 1) name = r.pstring();
+    } else if (it != events.end() && it->second == "ConnectionMessageEvent" && len == 46) {
+      p.connectionMessages.push_back({r.u32(), r.bits(3), r.bits(11)});
     }
     p.commands.emplace_back(cls, name);
     r.seek(start + len);
   }
   return p;
+}
+
+void testGhostReady() {
+  for (const auto& message : {std::array<uint32_t, 3>{0, 46, 0}, {2, 46, 0}, {0, 45, 0}, {0, 47, 0}, {0, 46, 1}}) {
+    LinkLogin login;
+    login.replay = message[2] != 0;
+    Link link(login, {});
+    link.start(0);
+    link.receive(challengeResponse(), 1);
+    link.receive(fromHex(kAcceptFull), 2);
+    link.takeOutgoing();
+    int classId = -1;
+    for (const auto& [id, name] : link.eventClasses()) {
+      if (name == "ConnectionMessageEvent") classId = id;
+    }
+    CHECK(classId >= 0);
+    if (classId < 0) return;
+
+    constexpr uint32_t sequence = 0x12345678;
+    BitWriter packet;
+    packet.flag(true);
+    packet.bits(0, 1);
+    packet.bits(1, 9);  // packet sequence
+    packet.bits(0, 9);  // ACK sequence
+    packet.bits(0, 2);  // data packet
+    packet.bits(0, 3);  // ACK mask length
+    for (int i = 0; i < 5; ++i) packet.flag(false);
+    packet.flag(false);  // no unguaranteed events
+    packet.flag(true);
+    packet.flag(false);
+    packet.bits(0, 7);  // guaranteed event sequence
+    packet.bits(classId, 12);
+    packet.bits(message[1], 14);
+    packet.u32(sequence);
+    packet.bits(message[0], 3);
+    packet.bits(7, message[1] - 35);
+    packet.flag(false);  // end of events
+    packet.flag(false);  // no ghosts
+    link.receive(packet.bytes(), 3);
+
+    std::vector<std::array<uint32_t, 3>> replies;
+    for (const auto& bytes : link.takeOutgoing()) {
+      const auto decoded = readClientPacket(bytes, link.eventClasses());
+      replies.insert(replies.end(), decoded.connectionMessages.begin(), decoded.connectionMessages.end());
+    }
+    if (message[0] == 0 && message[1] == 46 && !login.replay) {
+      const std::vector<std::array<uint32_t, 3>> expected{{sequence, 1, 0}};
+      CHECK(replies == expected);
+    } else {
+      CHECK(replies.empty());
+    }
+  }
 }
 
 void testHuffmanAndRequest() {
@@ -1113,6 +1168,7 @@ void testSeihai3d() {
 }  // namespace
 
 int main() {
+  testGhostReady();
   testHuffmanAndRequest();
   testAcceptsAndFirstPackets();
   testPayloads();
