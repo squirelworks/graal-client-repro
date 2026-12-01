@@ -9,6 +9,12 @@ from the `frankenstein-v` series.
 > affiliated with, endorsed by, or connected to GraalOnline or
 > graalonline.com, Cyberjoueurs, or Stéphane Portha ("unixmad").
 
+## Unreleased
+
+- The shared Graal3D engine replies to `GhostAlwaysDone` with
+  `ReadyForNormalGhosts` on the same ghost sequence for protocol 24 servers
+  that use this startup message.
+
 ## frankenstein-6037-v0.0.1 (2026-11-27)
 
 The first release. Experimental: it runs, logs in and draws, and plenty is
