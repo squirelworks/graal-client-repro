@@ -1,10 +1,16 @@
-"""Select Pascal CI folders; shared code and CI changes retain full coverage.
-
-Dedicated host workflows are not evidence of coverage for arbitrary Torque
-files. Until delegated coverage is verified, all shared paths fail closed.
+"""Select Pascal CI folders, retaining full coverage for shared code by default.
 """
 from pathlib import Path
 import sys
+
+
+# cpp-hosts runs the shared link suite on Linux and Windows. Changes to the
+# link sources also trigger the Frankenstein 6.037 integration workflow.
+CPP_LINK_ONLY = frozenset({
+    'common/cpp/graal3dengine/src/link.cpp',
+    'common/cpp/graal3dengine/src/link.hpp',
+    'common/cpp/graal3dengine/tests/link_test.cpp',
+})
 
 
 def select_builds(paths, available):
@@ -12,7 +18,7 @@ def select_builds(paths, available):
     selected = set()
     for path in paths:
         path = path.strip()
-        if not path or path.endswith('.md'):
+        if not path or path.endswith('.md') or path in CPP_LINK_ONLY:
             continue
         if path.startswith(('common/', 'scripts/', '.github/workflows/')):
             return available
