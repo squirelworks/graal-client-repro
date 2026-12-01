@@ -396,6 +396,10 @@ bool Link::readEvent(BitReader& r, int classId, InEvent& ev) {
     ev.transfer = static_cast<int>(r.bits(16));
     const int n = static_cast<int>(r.bits(8));
     for (int i = 0; i < n; ++i) ev.big.data.push_back(static_cast<char>(r.u8()));
+  } else if (c == "ConnectionMessageEvent" && login_.protocol == 24 && len == 46) {
+    ev.ghostSequence = r.u32();
+    ev.ghostAlwaysDone = r.bits(3) == 0;
+    r.bits(11);  // ghost count
   } else if (c == "GhostAlwaysObjectEvent") {
     // A ghost made by a guaranteed event rather than the ghost section:
     // the ghost index (12 bits), an object flag, then as in the ghost
@@ -431,7 +435,14 @@ bool Link::readEvent(BitReader& r, int classId, InEvent& ev) {
 
 void Link::deliver(const InEvent& ev) {
   const std::string& c = ev.className;
-  if (c == "TerrainChunkEvent") {
+  if (ev.ghostAlwaysDone && !login_.replay) {
+    // Guaranteed events arrive in order. Reply on the server's ghosting sequence.
+    BitWriter reply;
+    reply.u32(ev.ghostSequence);
+    reply.bits(1, 3);  // ReadyForNormalGhosts
+    reply.bits(0, 11);
+    queueEvent(c, std::move(reply));
+  } else if (c == "TerrainChunkEvent") {
     // Kept only once a TerrainBlock is there, and an empty one is ignored
     // (terrain-512.md section 2).
     bool haveTerrain = false;

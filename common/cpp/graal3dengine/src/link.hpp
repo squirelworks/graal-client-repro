@@ -154,6 +154,8 @@ class Link {
   };
   struct InEvent {
     std::string className;
+    uint32_t ghostSequence = 0;
+    bool ghostAlwaysDone = false;
     // RemoteCommandEvent: argument codes and values.
     std::vector<std::pair<int, std::string>> args;
     // NetStringEvent
