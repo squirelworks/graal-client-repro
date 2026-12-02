@@ -144,6 +144,14 @@ def anchor(heading):
     return a.replace(' ', '-')
 
 
+def client_zips(folder, version, zips):
+    prefix = f'{folder}-{version}'
+    names = {prefix + suffix for suffix in (
+        '.zip', '-linux.zip', '-windows.zip', '-macos-arm64.zip', '-macos-x86_64.zip',
+    )}
+    return [name for name in zips if name in names]
+
+
 def compact(version, folders, zips):
     release = os.environ.get('RELEASE') or version
     out = [HEADER.format(version=version, release=release, repo=REPO),
@@ -154,7 +162,7 @@ def compact(version, folders, zips):
         with open(os.path.join(ROOT, f, 'RELEASE_NOTES.md'), encoding='utf-8') as fh:
             text = fh.read()
         title = text.split('\n', 1)[0].lstrip('# ').strip()
-        n = len([z for z in zips if z.startswith(f'{f}-{version}')])
+        n = len(client_zips(f, version, zips))
         line = f'- **{title}** (`{f}`, {build_date(f)}), {track(f)}'
         if section(text, version):
             line += f': [what\'s new]({REPO}/blob/{release}/{f}/RELEASE_NOTES.md#{frag})'
@@ -177,7 +185,7 @@ def full_notes(version, folders, zips):
         title = text.split('\n', 1)[0].lstrip('# ').strip()
         out.append(f'### {title} (`{f}`)\n')
         out.append(f'Built {build_date(f)}. Rebuild: {track(f)}.\n')
-        mine = [z for z in zips if z.startswith(f'{f}-{version}')]
+        mine = client_zips(f, version, zips)
         if mine:
             out.append('Download: ' + ', '.join(f'`{z}`' for z in sorted(mine)) + '\n')
         new = section(text, version)
