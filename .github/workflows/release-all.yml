@@ -423,7 +423,7 @@ jobs:
           printf 'zips=%s\n' "${ZIPS//$'\n'/ }" >> "$GITHUB_OUTPUT"
 
   releases-md:
-    # Points RELEASES.md at what this run released, so its table stays the
+    # Points RELEASES.md at the published assets for this tag, so its table stays the
     # newest release of each client. Published runs only: a draft is not
     # downloadable yet. If the branch does not take a push from Actions,
     # this job fails on its own and the releases above still stand.
@@ -435,6 +435,7 @@ jobs:
       - uses: actions/checkout@v5
       - name: Update RELEASES.md
         env:
+          GH_TOKEN: ${{ github.token }}
           ZIPS: ${{ needs.release.outputs.zips }}
           DELPHI: ${{ needs.plan.outputs.delphi }}
           JAVAGRAAL: ${{ needs.plan.outputs.javagraal }}
@@ -447,7 +448,7 @@ jobs:
           [ "$ZELDA1" = yes ] && F="$F zelda-online1-Z3V102"
           [ "$ZELDA2" = yes ] && F="$F zelda-online2-Z3V103"
           [ "$GRAALGB" = yes ] && F="$F graalgb-1.10"
-          python3 -I scripts/release/releases_md.py "$VERSION" $F
+          python3 -I scripts/release/releases_md.py --published-assets "$VERSION" $F
           git diff --quiet -- RELEASES.md 2>/dev/null && { echo "RELEASES.md unchanged"; exit 0; }
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
