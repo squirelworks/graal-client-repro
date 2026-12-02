@@ -13,12 +13,22 @@ CPP_LINK_ONLY = frozenset({
 })
 
 
+# These files only compose release notes, combine existing ZIPs or update
+# the published index. CI exercises them separately from Pascal builds.
+RELEASE_ONLY = frozenset({
+    '.github/workflows/release-combine.yml',
+    'scripts/release/combined_notes.py',
+    'scripts/release/releases_md.py',
+    'scripts/release/test_releases_md.py',
+})
+
+
 def select_builds(paths, available):
     available = sorted(set(available))
     selected = set()
     for path in paths:
         path = path.strip()
-        if not path or path.endswith('.md') or path in CPP_LINK_ONLY:
+        if not path or path.endswith('.md') or path in CPP_LINK_ONLY or path in RELEASE_ONLY:
             continue
         if path.startswith(('common/', 'scripts/', '.github/workflows/')):
             return available
