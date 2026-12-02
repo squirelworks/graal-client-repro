@@ -26,6 +26,29 @@ class SelectionTests(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertEqual(select_builds([path], self.builds), sorted(self.builds))
 
+    def test_release_only_paths_leave_pascal_selection_empty(self):
+        paths = [
+            '.github/workflows/release-combine.yml',
+            'scripts/release/combined_notes.py',
+            'scripts/release/releases_md.py',
+            'scripts/release/test_releases_md.py',
+        ]
+        self.assertEqual(select_builds(paths, self.builds), [])
+
+    def test_release_only_exceptions_preserve_mixed_selection(self):
+        release = 'scripts/release/releases_md.py'
+        client = self.builds[0] + '/src/client.pas'
+        self.assertEqual(select_builds([release, client], self.builds), [self.builds[0]])
+        for shared in [
+            'common/GSocket.pas', 'scripts/build.sh', 'scripts/ci/select_pascal_builds.py',
+            'scripts/release/pack.sh', 'scripts/release/stamp.sh', 'scripts/release/darwin-cross.sh',
+            'scripts/release/new-tool.py', 'scripts/unknown.py',
+            '.github/workflows/release-all.yml', '.github/workflows/unknown.yml',
+        ]:
+            with self.subTest(shared=shared):
+                self.assertEqual(select_builds([release, client, shared], self.builds),
+                                 sorted(self.builds))
+
     def test_cpp_link_changes_leave_pascal_selection_empty(self):
         paths = [
             'common/cpp/graal3dengine/src/link.cpp',
