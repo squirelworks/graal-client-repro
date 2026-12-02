@@ -42,3 +42,28 @@ class CombinedNotesTest(unittest.TestCase):
         self.assertIn('released together at v0.0.4r1', text)
         self.assertIn(self.zip_name, text)
         self.assertIn('Fixture change.', text)
+
+
+    def test_zip_attribution_requires_exact_client_and_version(self):
+        stem = f'{self.folder}-{self.version}'
+        expected = [
+            f'{stem}.zip', f'{stem}-linux.zip', self.zip_name,
+            f'{stem}-macos-arm64.zip', f'{stem}-macos-x86_64.zip',
+        ]
+        unrelated = [
+            f'{stem}.1-windows.zip', f'{stem}0-linux.zip',
+            f'{stem}-rc1-windows.zip', f'{self.folder}-extra-{self.version}-windows.zip',
+        ]
+        for compact in (False, True):
+            with (
+                self.subTest(compact=compact),
+                patch.object(combined_notes, 'LIMIT', 0 if compact else 120000),
+            ):
+                text = combined_notes.notes(self.version, [self.folder], expected + unrelated)
+                if compact:
+                    self.assertIn(', 5 zips', text)
+                else:
+                    for name in expected:
+                        self.assertIn(f'`{name}`', text)
+                    for name in unrelated:
+                        self.assertNotIn(name, text)
