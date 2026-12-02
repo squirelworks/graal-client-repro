@@ -39,6 +39,7 @@ jobs:
       - name: Test changed-code selection
         run: python3 -m unittest discover -s scripts/ci -p 'test_*.py'
       - id: pick
+        shell: bash
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
@@ -48,11 +49,25 @@ jobs:
           ALL=$(ls -d graal-*/ | tr -d / | grep -v '^graal-3d-' | tr '\n' ' ')
           if [ "$GITHUB_EVENT_NAME" != pull_request ]; then B="$ALL"
           else
-            B=$(git diff --name-only "$BASE...$HEAD" | python3 scripts/ci/select_pascal_builds.py)
+            B=$(git diff --no-renames --name-only "$BASE...$HEAD" | python3 scripts/ci/select_pascal_builds.py)
           fi
           B=$(echo $B)
           echo "builds=$B" >> "$GITHUB_OUTPUT"
           echo "Builds: ${B:-none}"
+
+  release-tools:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Test release index and compile release tools
+        run: |
+          python3 -m unittest discover -s scripts/release -p 'test_*.py' -v
+          python3 -m py_compile scripts/release/combined_notes.py scripts/release/releases_md.py
+      - name: Validate release workflows
+        run: |
+          go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7 -shellcheck= -pyflakes= \
+            .github/workflows/release.yml .github/workflows/release-all.yml \
+            .github/workflows/release-combine.yml
 
   build-and-test:
     needs: changes
