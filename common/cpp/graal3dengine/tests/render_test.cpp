@@ -573,6 +573,25 @@ void testSkyBox() {
     CHECK(isColor(f.at(f.w / 2, f.h / 2 - 30), 0, 128, 0));
   }
 
+  // A missing textured face exposes the fog clear until the image arrives.
+  {
+    Resources pending;
+    Scene s = cameraScene({10, 20, 3}, {1, 0, 0}, -kPi / 2);
+    s.sky.present = true;
+    s.sky.fogColor[0] = 1;
+    s.sky.textures[4] = "sky_up";
+
+    TestFrame missing;
+    drawScene(missing.frame(), s, pending);
+    CHECK(isColor(missing.centre(), 255, 0, 0));
+    CHECK(pending.missing().count("sky_up") == 1);
+
+    pending.putTexture("sky_up", solidTexture(0, 200, 200));
+    TestFrame loaded;
+    drawScene(loaded.frame(), s, pending);
+    CHECK(isColor(loaded.centre(), 0, 200, 200));
+  }
+
   // Looking toward a corner, every face in view reaches behind the camera;
   // each must still fill its part of the frame (the Sharp3D replay showed
   // such faces dropping out to the fog colour).
