@@ -6,12 +6,18 @@
 RELEASES.md has one row per client with its newest release. Update a selected
 client only if the release job uploaded at least one ZIP for it. The ZIPS
 manifest holds space-separated archive paths from this run. Update the
-snapshot date when rows change. Does nothing if there is no RELEASES.md.
+snapshot date when rows change. With --published-assets, verify the current
+uploads and include retained assets from the published release for this tag.
+Does nothing if there is no RELEASES.md.
 """
+import argparse
 import datetime
+import json
 import os
 import re
+import subprocess
 import sys
+from urllib.parse import quote
 
 BASE = 'https://github.com/squirelworks/graal-client-repro/releases'
 
@@ -67,8 +73,43 @@ def update(text, version, folders, today, zips):
     return text, done
 
 
+def published_assets(repository, version, uploads):
+    endpoint = f'repos/{repository}/releases'
+    release = json.loads(subprocess.check_output(
+        ['gh', 'api', f'{endpoint}/tags/{quote(version, safe="")}'], text=True,
+    ))
+    if (not isinstance(release, dict) or release.get('tag_name') != version
+            or release.get('draft') is not False
+            or type(release.get('id')) is not int or release['id'] <= 0):
+        raise ValueError(f'Expected a published release for {version}')
+
+    pages = json.loads(subprocess.check_output(
+        ['gh', 'api', '--paginate', '--slurp', f"{endpoint}/{release['id']}/assets?per_page=100"],
+        text=True,
+    ))
+    if not isinstance(pages, list) or not pages or any(not isinstance(page, list) for page in pages):
+        raise ValueError('Invalid release asset pages')
+    names = set()
+    for page in pages:
+        for asset in page:
+            if (not isinstance(asset, dict) or not isinstance(asset.get('name'), str)
+                    or not isinstance(asset.get('state'), str)):
+                raise ValueError('Invalid release asset entry')
+            if asset['state'] == 'uploaded' and asset['name'].endswith('.zip'):
+                names.add(asset['name'])
+    missing = {os.path.basename(path) for path in uploads} - names
+    if missing:
+        raise ValueError('Published release is missing current uploads: ' + ', '.join(sorted(missing)))
+    return names
+
+
 def main():
-    version, folders = sys.argv[1], sys.argv[2:]
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--published-assets', action='store_true')
+    parser.add_argument('version')
+    parser.add_argument('folders', nargs='*')
+    args = parser.parse_args()
+    version, folders = args.version, args.folders
     path = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'RELEASES.md')
     if not os.path.exists(path):
         print('no RELEASES.md; nothing to update')
@@ -79,6 +120,16 @@ def main():
     if not zips:
         print('ZIPS must list the ZIPs uploaded by the release job', file=sys.stderr)
         return 2
+    if args.published_assets:
+        repository = os.environ.get('GITHUB_REPOSITORY')
+        if not repository:
+            print('GITHUB_REPOSITORY is required with --published-assets', file=sys.stderr)
+            return 2
+        try:
+            zips = published_assets(repository, version, zips)
+        except (OSError, subprocess.CalledProcessError, ValueError) as error:
+            print(f'Could not verify published release assets: {error}', file=sys.stderr)
+            return 2
     text, done = update(text, version, folders, datetime.date.today().isoformat(), zips)
     if done:
         with open(path, 'w', encoding='utf-8') as f:

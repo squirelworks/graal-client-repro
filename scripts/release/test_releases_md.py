@@ -1,6 +1,13 @@
 """Offline tests for the published release ZIP manifest."""
+import json
+import os
+from pathlib import Path
+import subprocess
+import tempfile
 import unittest
+from unittest.mock import patch
 
+import releases_md
 from releases_md import BASE, update
 
 VERSION = 'v0.0.6'
@@ -44,3 +51,51 @@ class ReleaseIndexTest(unittest.TestCase):
     def test_no_matching_zip_leaves_snapshot_unchanged(self):
         original = 'snapshot taken from the GitHub releases API on 2026-11-01\n' + row('client')
         self.assertEqual(update(original, VERSION, ['client'], TODAY, []), (original, set()))
+
+
+class PublishedAssetsTest(unittest.TestCase):
+    def run_index(self, release, pages):
+        windows = f'client-{VERSION}-windows.zip'
+        original = row('client')
+        responses = [json.dumps(release), pages if isinstance(pages, Exception) else json.dumps(pages)]
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            index = root / 'RELEASES.md'
+            index.write_text(original, encoding='utf-8')
+            script = root / 'scripts' / 'release' / 'releases_md.py'
+            script.parent.mkdir(parents=True)
+            with (
+                patch.object(releases_md, '__file__', str(script)),
+                patch.object(releases_md.sys, 'argv', ['releases_md.py', '--published-assets', VERSION, 'client']),
+                patch.dict(os.environ, {'GITHUB_REPOSITORY': 'owner/repo', 'ZIPS': f'dist/{windows}'}),
+                patch.object(subprocess, 'check_output', side_effect=responses) as api,
+            ):
+                status = releases_md.main()
+            return status, original, index.read_text(encoding='utf-8'), api.call_args_list
+
+    def test_same_tag_keeps_retained_zip_on_later_page(self):
+        release = {'id': 42, 'tag_name': VERSION, 'draft': False}
+        windows = {'name': f'client-{VERSION}-windows.zip', 'state': 'uploaded'}
+        mac = {'name': f'client-{VERSION}-macos-arm64.zip', 'state': 'uploaded'}
+        status, _, text, calls = self.run_index(release, [[windows], [mac]])
+        self.assertEqual(status, 0)
+        self.assertIn(windows['name'], text)
+        self.assertIn(mac['name'], text)
+        self.assertEqual(calls[0].args[0][-1], f'repos/owner/repo/releases/tags/{VERSION}')
+        self.assertEqual(calls[1].args[0], [
+            'gh', 'api', '--paginate', '--slurp', 'repos/owner/repo/releases/42/assets?per_page=100',
+        ])
+
+    def test_lookup_failures_leave_index_untouched(self):
+        published = {'id': 42, 'tag_name': VERSION, 'draft': False}
+        for release, pages in [
+            ({**published, 'draft': True}, [[]]),
+            ({**published, 'tag_name': 'v0.0.5'}, [[]]),
+            (published, subprocess.CalledProcessError(1, 'gh')),
+            (published, [{'name': 'not a page'}]),
+            (published, [[{'name': f'client-{VERSION}-windows.zip', 'state': 'starter'}]]),
+        ]:
+            with self.subTest(release=release, pages=pages):
+                status, original, text, _ = self.run_index(release, pages)
+                self.assertEqual(status, 2)
+                self.assertEqual(text, original)
