@@ -19,6 +19,7 @@ RELEASE_ONLY = frozenset({
     '.github/workflows/release-combine.yml',
     'scripts/release/combined_notes.py',
     'scripts/release/releases_md.py',
+    'scripts/release/test_combined_notes.py',
     'scripts/release/test_releases_md.py',
 })
 

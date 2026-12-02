@@ -1,0 +1,44 @@
+"""Offline coverage for the combined release notes fallback."""
+import os
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+
+import combined_notes
+
+
+class CombinedNotesTest(unittest.TestCase):
+    version = 'v0.0.4'
+    folder = 'graal-b1-19980906'
+    zip_name = f'{folder}-{version}-windows.zip'
+
+    def setUp(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        client = root / self.folder
+        client.mkdir()
+        (client / 'RELEASE_NOTES.md').write_text(
+            "# Test client\n\n## What's new in v0.0.4\n\n- Fixture change.\n",
+            encoding='utf-8',
+        )
+        self.enterContext(patch.object(combined_notes, 'ROOT', str(root)))
+
+    def test_compact_links_use_release_tag_and_version_anchor(self):
+        for release in ('', 'v0.0.4r1'):
+            with (
+                self.subTest(release=release),
+                patch.dict(os.environ, {'RELEASE': release}),
+                patch.object(combined_notes, 'LIMIT', 0),
+            ):
+                text = combined_notes.notes(self.version, [self.folder], [self.zip_name])
+                tag = release or self.version
+                self.assertIn(f'/blob/{tag}/{self.folder}/RELEASE_NOTES.md#whats-new-in-v004', text)
+                self.assertIn('1 zip', text)
+                self.assertNotIn('Fixture change.', text)
+
+    def test_full_notes_use_version_for_zip_and_section(self):
+        with patch.dict(os.environ, {'RELEASE': 'v0.0.4r1'}):
+            text = combined_notes.notes(self.version, [self.folder], [self.zip_name])
+        self.assertIn('released together at v0.0.4r1', text)
+        self.assertIn(self.zip_name, text)
+        self.assertIn('Fixture change.', text)
