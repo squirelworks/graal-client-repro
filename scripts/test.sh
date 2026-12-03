@@ -46,18 +46,18 @@ if [ "${1:-}" = --one ]; then
 fi
 # The test programs, run TEST_JOBS at a time (default: one per CPU), then
 # reported in order.
-TESTS=""
+set --
 for T in "$ROOT"/build/*/Test*; do
   case $T in *.out|*.heap|*.rc) continue ;; esac
   [ -x "$T" ] || continue
-  TESTS="$TESTS $T"
+  set -- "$@" "$T"
 done
 JOBS=${TEST_JOBS:-$(nproc 2>/dev/null || echo 2)}
-if [ -n "$TESTS" ]; then
-  echo "== running$(echo $TESTS | wc -w) test programs, $JOBS at a time"
-  printf '%s\n' $TESTS | xargs -P "$JOBS" -I{} sh "$ROOT/scripts/test.sh" --one {}
+if [ "$#" -gt 0 ]; then
+  echo "== running $# test programs, $JOBS at a time"
+  printf '%s\0' "$@" | xargs -0 -P "$JOBS" -I{} sh "$ROOT/scripts/test.sh" --one {}
 fi
-for T in $TESTS; do
+for T do
   TB=$(basename "$(dirname "$T")")
   HEAPLOG="$T.heap"
   echo "== $T"

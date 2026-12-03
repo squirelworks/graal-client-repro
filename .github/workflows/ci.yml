@@ -124,6 +124,8 @@ jobs:
           python3 -I scripts/art/hook_res.py --check
       - name: Build (Delphi mode)
         run: BUILD_JOBS=$(nproc) scripts/build.sh $BUILDS
+      - name: Test executable paths with spaces
+        run: sh scripts/test-runner-paths.sh
       - name: Unit tests
         run: scripts/test.sh
       # A tar keeps the execute bits that loopback needs; artifacts drop them.
@@ -182,6 +184,9 @@ jobs:
       BUILDS: ${{ needs.changes.outputs.builds }}
     steps:
       - uses: actions/checkout@v5
+      - name: Test executable paths with spaces
+        shell: bash
+        run: sh scripts/test-runner-paths.sh
       - name: Install Free Pascal
         shell: pwsh
         run: choco install freepascal -y --no-progress
