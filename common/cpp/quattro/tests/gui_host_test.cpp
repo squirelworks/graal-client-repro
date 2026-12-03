@@ -3,6 +3,7 @@
 // a mouse press from the window reaching the button's onAction.
 #include "../../gs2/tests/assembler.hpp"
 #include "../draw/ui_font.hpp"
+#include "../draw/x11_clicks.hpp"
 #include "../shell/program.hpp"
 #include "check.hpp"
 
@@ -255,7 +256,18 @@ void test_sprite() {
 
 }  // namespace
 
+static void test_x11_click_count() {
+  Draw::detail::X11Clicks clicks;
+  CHECK(clicks.press(10, 20, 30) == 1);   // First press.
+  CHECK(clicks.press(110, 70, 30) == 1);  // Close in time, different position.
+  CHECK(clicks.press(200, 70, 30) == 2);  // Same-position double-click.
+  CHECK(clicks.press(250, 74, 34) == 2);  // Small pointer movement.
+  CHECK(clicks.press(260, 74, 40) == 1);  // Vertical separation.
+  CHECK(clicks.press(560, 74, 40) == 1);  // Outside the time window.
+}
+
 int main() {
+  test_x11_click_count();
   test_font();
   test_menu("MainMenuGui2D", true); // both names: preserve the existing preference
   test_menu("GUIContainer");       // native-shaped root: actual pixels and input
