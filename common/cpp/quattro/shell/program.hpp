@@ -202,7 +202,7 @@ class Program {
  private:
   void on_message(int id, std::string_view body);
   void load_local_level(const std::string& name);
-  bool load_offline_level(const std::string& name);
+  bool load_offline_level(const std::string& name, bool anchor_recursive = false);
   void read_level_script();
   void pick_tile_sheet();
   void cross_gmap_edge();
