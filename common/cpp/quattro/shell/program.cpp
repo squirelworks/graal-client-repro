@@ -673,7 +673,8 @@ bool Program::start_offline(const std::string& file, double x, double y, const s
   walker_.clamp = true;
   if (!is_gmap) return load_offline_level(file, true);
   std::string data, path, err;
-  if (!opt_.assets.empty()) {
+  if (std::filesystem::path(file).is_absolute() && read_file(file, data)) path = file;
+  if (path.empty() && !opt_.assets.empty()) {
     for (const std::string& dir : {opt_.assets + "/levels/", opt_.assets + "/"})
       if (read_file(dir + file, data)) {
         path = dir + file;
