@@ -10,7 +10,8 @@ N="${VERSION#v}"; IFS=. read -r A B C _ <<< "$N"
 # Stamp them through the same project-version path as the Pascal launchers.
 for R in "$BUILD"/src/*.rc common/cpp/quattro/win/quattro-play.rc; do
   [ -f "$R" ] || continue
-  sed -i -e "s/^\(FILEVERSION\|PRODUCTVERSION\) 0,0,0,0/\1 ${A:-0},${B:-0},${C:-0},0/" \
-         -e "s/\"0\.0\.0-dev\"/\"$N\"/" "$R"
+  sed -i -E \
+    -e "s/^([[:blank:]]*(FILEVERSION|PRODUCTVERSION)[[:blank:]]+)[0-9]+,[0-9]+,[0-9]+,[0-9]+/\1${A:-0},${B:-0},${C:-0},0/" \
+    -e "s/^([[:blank:]]*VALUE[[:blank:]]+\"(FileVersion|ProductVersion)\"[[:blank:]]*,[[:blank:]]*)\"[^\"]*\"/\1\"$N\"/" "$R"
   grep -E 'VERSION |Version"' "$R"
 done
