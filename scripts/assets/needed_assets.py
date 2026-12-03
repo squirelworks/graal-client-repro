@@ -41,7 +41,7 @@ lists what was left out and must be a separate output from OUT.zip.
 The zip is deterministic (sorted, fixed times),
 extracts as graal-assets/, and is never committed.
 """
-import fnmatch, os, re, sys, zipfile
+import fnmatch, os, re, shutil, sys, tempfile, zipfile
 
 KEEP_DIRS = ('levels/', 'sounds/', 'maps/')
 
@@ -247,22 +247,33 @@ def main():
                 readme_data = f.read()
         except OSError as error:
             sys.exit(f'--readme {readme}: {error.strerror}')
-    with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
-        def add(name, data):
-            zi = zipfile.ZipInfo('graal-assets/' + name, (2000, 1, 1, 0, 0, 0))
-            zi.compress_type = zipfile.ZIP_DEFLATED
-            zi.create_system = 3  # Store the same Unix permission metadata on every host.
-            zi.external_attr = 0o644 << 16
-            z.writestr(zi, data)
-        if readme_data is not None:
-            add('README.txt', readme_data)
-        for name, full in sorted(kept):
-            with open(full, 'rb') as f:
-                add(name, f.read())
-    if cut_list:
-        with open(cut_list, 'w', encoding='utf-8') as f:
-            for name, full in sorted(cut):
-                f.write('%9d %s\n' % (os.path.getsize(full), name))
+    target = os.path.realpath(out)
+    if os.path.isdir(target):
+        sys.exit(f'{out}: output ZIP is a directory')
+    with tempfile.TemporaryDirectory(dir=os.path.dirname(target), prefix='.needed-assets-') as staging:
+        staged = os.path.join(staging, 'assets.zip')
+        with zipfile.ZipFile(staged, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+            def add(name, data):
+                zi = zipfile.ZipInfo('graal-assets/' + name, (2000, 1, 1, 0, 0, 0))
+                zi.compress_type = zipfile.ZIP_DEFLATED
+                zi.create_system = 3  # Store the same Unix permission metadata on every host.
+                zi.external_attr = 0o644 << 16
+                z.writestr(zi, data)
+            if readme_data is not None:
+                add('README.txt', readme_data)
+            for name, full in sorted(kept):
+                with open(full, 'rb') as f:
+                    add(name, f.read())
+        if cut_list:
+            try:
+                with open(cut_list, 'w', encoding='utf-8') as f:
+                    for name, full in sorted(cut):
+                        f.write('%9d %s\n' % (os.path.getsize(full), name))
+            except OSError as error:
+                sys.exit(f'--list {cut_list}: {error.strerror}')
+        if os.path.isfile(target):
+            shutil.copymode(target, staged)
+        os.replace(staged, target)
     print('kept %d files (%d bytes), cut %d files (%d bytes), '
           'read through a fallback %d files (%d bytes)' % (
         len(kept), sum(os.path.getsize(p) for _, p in kept),

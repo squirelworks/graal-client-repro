@@ -159,6 +159,68 @@ class NeededAssetsTests(unittest.TestCase):
                         self.assertEqual(result.read('graal-assets/fixture/levels/start.nw'),
                                          b'synthetic level')
 
+    def test_failed_cut_list_leaves_existing_zip_unchanged(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            levels = root / 'input' / 'fixture' / 'levels'
+            levels.mkdir(parents=True)
+            (levels / 'start.nw').write_bytes(b'authored new asset')
+            (levels.parent / 'unused.txt').write_bytes(b'authored cut note')
+            archive = root / 'assets.zip'
+            with zipfile.ZipFile(archive, 'w') as old:
+                old.writestr('previous.txt', 'previous archive')
+            original = archive.read_bytes()
+            command = [sys.executable, str(SCRIPT), str(root / 'input'), str(archive), '--list']
+
+            for bad in (root / 'absent' / 'cut.txt', root):
+                with self.subTest(path=bad):
+                    result = subprocess.run(command + [str(bad)], capture_output=True,
+                                            text=True, check=False)
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn('--list', result.stderr)
+                    self.assertEqual(archive.read_bytes(), original)
+                    self.assertEqual(list(root.glob('.needed-assets-*')), [])
+
+            cut = root / 'cut.txt'
+            subprocess.run(command + [str(cut)], capture_output=True, check=True)
+            self.assertIn('fixture/unused.txt', cut.read_text(encoding='utf-8'))
+            with zipfile.ZipFile(archive) as packed:
+                self.assertEqual(packed.read('graal-assets/fixture/levels/start.nw'),
+                                 b'authored new asset')
+            self.assertEqual(list(root.glob('.needed-assets-*')), [])
+
+    def test_failed_zip_promotion_preserves_existing_zip_and_cleans_staging(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            assets = root / 'input'
+            levels = assets / 'fixture' / 'levels'
+            levels.mkdir(parents=True)
+            (levels / 'start.nw').write_bytes(b'authored new asset')
+            (levels.parent / 'unused.txt').write_bytes(b'authored cut note')
+            archive = root / 'assets.zip'
+            with zipfile.ZipFile(archive, 'w') as old:
+                old.writestr('previous.txt', 'previous archive')
+            original = archive.read_bytes()
+            cut_list = root / 'cut.txt'
+            cut_list.write_text('previous list', encoding='utf-8')
+            args = [str(SCRIPT), str(assets), str(archive), '--list', str(cut_list)]
+
+            def fail_promotion(source, destination):
+                self.assertEqual(Path(destination), archive.resolve())
+                with zipfile.ZipFile(source) as staged:
+                    self.assertEqual(staged.read('graal-assets/fixture/levels/start.nw'),
+                                     b'authored new asset')
+                raise OSError('injected ZIP promotion failure')
+
+            with patch.object(sys, 'argv', args), patch('os.replace', side_effect=fail_promotion):
+                with self.assertRaisesRegex(OSError, 'injected ZIP promotion failure'):
+                    runpy.run_path(str(SCRIPT), run_name='__main__')
+
+            self.assertEqual(archive.read_bytes(), original)
+            self.assertEqual(list(root.glob('.needed-assets-*')), [])
+            self.assertEqual(cut_list.read_text(encoding='utf-8'),
+                             f"{len(b'authored cut note'):9d} fixture/unused.txt\n")
+
     def test_cut_list_must_not_replace_the_zip(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
