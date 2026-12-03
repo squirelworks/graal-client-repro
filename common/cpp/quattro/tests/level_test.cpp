@@ -361,6 +361,14 @@ void test_body_colours() {
   CHECK(px(1).g == 255 && px(1).r == 0);             // belt
   CHECK(px(0).b == 0 && px(0).r == 0 && px(0).a == 255);  // outline: colour 18
   CHECK(px(2).a == 0);                               // clear
+  // A custom indexed sheet can make a recoloured slot fully transparent.
+  // Keep the hole even when the chosen player colour is opaque.
+  pal[5].a = 0;
+  img.pixels[5] = pal[5];
+  assets.put_image("clear-skin.png", img, pal);
+  const auto* clear = assets.body("clear-skin.png", colors);
+  CHECK(clear && clear->pixels[5] == pal[5] && clear->pixels[6].b == 255 &&
+        clear->pixels[6].a == 255);
   // Cached per colour set; a different set is a different image.
   CHECK(assets.body("body.png", colors) == b);
   colors[0] = 4;
