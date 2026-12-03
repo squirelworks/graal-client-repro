@@ -20,7 +20,12 @@ trap 'exit 1' HUP INT TERM
 mkdir -p "$STAGE/$OUT"
 for P in "$BUILD"/src/*.dpr; do
   N=$(basename "$P" .dpr)
-  for F in "build/$BUILD/$N" "build/$BUILD/$N.exe"; do
+  # A local build directory can retain executables for another platform.
+  case "$OS" in
+    windows) PROGRAMS=("build/$BUILD/$N.exe") ;;
+    *) PROGRAMS=("build/$BUILD/$N" "build/$BUILD/$N.exe") ;;
+  esac
+  for F in "${PROGRAMS[@]}"; do
     [ -f "$F" ] && cp "$F" "$STAGE/$OUT/"
   done
 done
