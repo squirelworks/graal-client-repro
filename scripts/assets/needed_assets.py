@@ -251,6 +251,7 @@ def main():
         def add(name, data):
             zi = zipfile.ZipInfo('graal-assets/' + name, (2000, 1, 1, 0, 0, 0))
             zi.compress_type = zipfile.ZIP_DEFLATED
+            zi.create_system = 3  # Store the same Unix permission metadata on every host.
             zi.external_attr = 0o644 << 16
             z.writestr(zi, data)
         if readme_data is not None:
