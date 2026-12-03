@@ -11,6 +11,8 @@ from the `frankenstein-v` series.
 
 ## Unreleased
 
+- Report benchmark screenshot directory and PNG write failures with an error exit.
+
 - Reject `--shot` and `--shot-dir` when no output path is supplied.
 
 - The shared Graal3D engine replies to `GhostAlwaysDone` with
