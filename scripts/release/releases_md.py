@@ -46,17 +46,18 @@ def update(text, version, folders, today, zips):
     out = []
     done = set()
     for line in text.split('\n'):
-        for f, links in downloads.items():
-            if line.startswith('|') and f'[`{f}`]' in line:
-                cells = line.split('|')
-                # | Client | Folder | Token | Rebuilt from | Level | Release | Download | Notes |
-                if len(cells) >= 9:
+        if line.startswith('|'):
+            cells = line.split('|')
+            # | Client | Folder | Token | Rebuilt from | Level | Release | Download | Notes |
+            if len(cells) >= 9:
+                match = re.match(r'\s*\[`([^`]+)`\]\(', cells[2])
+                if match and match[1] in downloads:
+                    folder = match[1]
                     cells[5] = f' {level} '
                     cells[6] = f' [{version}]({BASE}/tag/{version}) '
-                    cells[7] = f' {links} '
+                    cells[7] = f' {downloads[folder]} '
                     line = '|'.join(cells)
-                    done.add(f)
-                break
+                    done.add(folder)
         out.append(line)
     if not done:
         return text, done
