@@ -230,7 +230,7 @@ void Rasterizer::drawClipped(const ClipVertex* poly, int count, const RasterStat
           bch = blue(under) + (bch - blue(under)) * o;
         }
         frame_.at(x, y) = packRgba(clamp8(r), clamp8(g), clamp8(bch));
-        if (s.depthWrite) dz = iw;
+        if (s.writesDepth()) dz = iw;
         ++written_;
       }
     }

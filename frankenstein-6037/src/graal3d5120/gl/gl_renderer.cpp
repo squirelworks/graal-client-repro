@@ -575,7 +575,7 @@ class GlRenderer : public SceneRenderer {
     } else {
       g_.Disable(DEPTH_TEST);
     }
-    g_.DepthMask(st.depthWrite ? 1 : 0);
+    g_.DepthMask(st.writesDepth() ? 1 : 0);
     if (st.additive) {
       g_.Enable(BLEND);
       g_.BlendFunc(ONE, ONE);

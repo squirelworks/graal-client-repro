@@ -52,6 +52,7 @@ struct RasterState {
   // (value (i, j) sits exactly at (i, j)) and wrapping. Terrain materials:
   // a black base, then one layer per material, the weights summing to 1.
   bool additive = false;
+  bool writesDepth() const { return depthWrite && !additive; }
   const float* weightMap = nullptr;
   int weightSize = 0;
   float weightScale = 1;
