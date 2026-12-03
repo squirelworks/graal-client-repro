@@ -69,6 +69,8 @@ jobs:
         run: bash scripts/release/test-stamp.sh
       - name: Test synthetic asset archive
         run: python3 scripts/assets/test_needed_assets.py
+      - name: Test Windows resource generation
+        run: python3 scripts/win/test_make_winres.py
       - name: Validate release workflows
         run: |
           go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7 -shellcheck= -pyflakes= \
