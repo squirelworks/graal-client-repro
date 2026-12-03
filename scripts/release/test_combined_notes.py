@@ -63,6 +63,38 @@ class CombinedNotesTest(unittest.TestCase):
                     f'{example}\n\n- Fixture change.',
                 )
 
+    def test_parent_heading_stops_release_section_without_counting_appendix(self):
+        heading = f"## What's new in {self.version}"
+        appendix = '# Appendix\n\nUnrelated text.'
+        self.assertEqual(combined_notes.section(f'{heading}\n\n{appendix}', self.version), '')
+        path = Path(combined_notes.ROOT, self.folder, 'RELEASE_NOTES.md')
+        path.write_text(f'{heading}\n\n{appendix}', encoding='utf-8')
+        with patch.object(sys, 'argv', ['combined_notes.py', '--check-notes', self.version, self.folder]):
+            self.assertEqual(combined_notes.main(), 1)
+
+        body = '- Group\n\n  # Nested example\n\n  ## Nested subsection\n\n- Keep this.\n\n'
+        body += '### Fixes\n- More.\n\n' + '~~~markdown\n# Example\n~~~'
+        text = f'{heading}\n\n{body}\n\n{appendix}'
+        self.assertEqual(combined_notes.section(text, self.version), body)
+
+    def test_parent_heading_ignores_html_comments_and_accepts_bare_crlf_heading(self):
+        heading = f"## What's new in {self.version}"
+        body = '<!--\n# Parent example\n-->\n\n- Keep this.'
+        text = f'{heading}\n\n{body}\n\n# Appendix\n\nOmit.'
+        self.assertEqual(combined_notes.section(text, self.version), body)
+        indented_comment = '- First bullet.\n\n  <!--\n# Parent example\n-->\n\n- Keep this.'
+        text = f'{heading}\n\n{indented_comment}\n\n# Appendix\n\nOmit.'
+        self.assertEqual(combined_notes.section(text, self.version), indented_comment)
+        list_body = '- Example\n\n  <!-- unfinished'
+        text = f'{heading}\n\n{list_body}\n\n## Known issues\n\n- Omit.'
+        self.assertEqual(combined_notes.section(text, self.version), list_body)
+        previous_list = f'- Example\n\n  <!-- unfinished\n\n{heading}\n\n- Real release.'
+        self.assertEqual(combined_notes.section(previous_list, self.version), '- Real release.')
+        self.assertEqual(
+            combined_notes.section(f'{heading}\r\n\r\n- Keep this.\r\n#\r\nOmit.', self.version),
+            '- Keep this.',
+        )
+
     def test_release_plan_requires_the_exact_section(self):
         path = Path(combined_notes.ROOT, self.folder, 'RELEASE_NOTES.md')
         args = ['combined_notes.py', '--check-notes', self.version, self.folder]
