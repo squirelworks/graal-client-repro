@@ -46,6 +46,23 @@ class CombinedNotesTest(unittest.TestCase):
         self.assertIn('Fixture change.', text)
 
 
+    def test_section_ignores_headings_inside_code_fences(self):
+        for fence in ('~~~', '````'):
+            with self.subTest(fence=fence):
+                example = (
+                    f'{fence}text\n## network defaults\nclient = local\n'
+                    f'{fence[:-1]}\n## still inside the example\n{fence}'
+                )
+                notes = (
+                    f'{fence}\n## What\'s new in {self.version}\nignored\n{fence}\n\n'
+                    f"## What's new in {self.version}\n\n"
+                    f'{example}\n\n- Fixture change.\n\n## Known issues\n\nOmitted.\n'
+                )
+                self.assertEqual(
+                    combined_notes.section(notes, self.version),
+                    f'{example}\n\n- Fixture change.',
+                )
+
     def test_zip_attribution_requires_exact_client_and_version(self):
         stem = f'{self.folder}-{self.version}'
         expected = [

@@ -135,9 +135,27 @@ def track(folder):
 
 def section(text, version):
     """The bullets under '## What's new in <version>', or '' if none."""
-    m = re.search(r"^## What's new in " + re.escape(version) + r"\s*$(.*?)(?=^## |\Z)",
-                  text, re.M | re.S)
-    return m.group(1).strip() if m else ''
+    heading = f"## What's new in {version}"
+    body = []
+    collecting = False
+    fence = ''
+    for line in text.splitlines(keepends=True):
+        fence_line = re.match(r'^ {0,3}(`{3,}|~{3,})(.*)$', line)
+        if fence_line:
+            marker, rest = fence_line.groups()
+            if fence:
+                if marker[0] == fence[0] and len(marker) >= len(fence) and not rest.strip():
+                    fence = ''
+            elif marker[0] == '~' or '`' not in rest:
+                fence = marker
+        elif not fence and line.startswith('## '):
+            if collecting:
+                break
+            collecting = line.rstrip() == heading
+            continue
+        if collecting:
+            body.append(line)
+    return ''.join(body).strip()
 
 
 def anchor(heading):
