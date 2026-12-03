@@ -8,12 +8,20 @@
 set -eu
 BUILD=$1 VERSION=$2 OS=$3
 OUT="$BUILD-$VERSION-$OS"
-rm -rf "dist/$OUT" "dist/$OUT.zip"
-mkdir -p "dist/$OUT"
+ZIP="dist/$OUT.zip"
+if [ -d "$ZIP" ]; then
+  echo "$ZIP is a directory" >&2
+  exit 1
+fi
+mkdir -p dist
+STAGE=$(mktemp -d dist/.pack.XXXXXXXX)
+trap 'rm -rf -- "$STAGE"' EXIT
+trap 'exit 1' HUP INT TERM
+mkdir -p "$STAGE/$OUT"
 for P in "$BUILD"/src/*.dpr; do
   N=$(basename "$P" .dpr)
   for F in "build/$BUILD/$N" "build/$BUILD/$N.exe"; do
-    [ -f "$F" ] && cp "$F" "dist/$OUT/"
+    [ -f "$F" ] && cp "$F" "$STAGE/$OUT/"
   done
 done
 # Programs built outside src/*.dpr (the 3.04 Torque program and its game
@@ -24,10 +32,15 @@ if [ -f "$BUILD/release-files" ]; then
     # is a separator, not part of the file name (also keep a final bare line).
     F=${F%$'\r'}
     # a file, or a folder such as the macOS graal304-torque.app
-    [ -n "$F" ] && [ -e "build/$BUILD/$F" ] && cp -R "build/$BUILD/$F" "dist/$OUT/"
+    [ -n "$F" ] && [ -e "build/$BUILD/$F" ] && cp -R "build/$BUILD/$F" "$STAGE/$OUT/"
   done < "$BUILD/release-files"
 fi
-if [ -z "$(ls "dist/$OUT")" ]; then echo "$BUILD: no program was built" >&2; exit 1; fi
-cp "$BUILD/README.md" "$BUILD/RELEASE_NOTES.md" "dist/$OUT/"
-(cd dist && 7z a "$OUT.zip" "$OUT" > /dev/null)
-echo "dist/$OUT.zip"
+if [ -z "$(ls "$STAGE/$OUT")" ]; then echo "$BUILD: no program was built" >&2; exit 1; fi
+cp "$BUILD/README.md" "$BUILD/RELEASE_NOTES.md" "$STAGE/$OUT/"
+(cd "$STAGE" && 7z a "$OUT.zip" "$OUT" > /dev/null)
+# release-all validates Windows executable metadata in this directory.
+rm -rf -- "dist/$OUT"
+mv -- "$STAGE/$OUT" dist/
+# The temporary ZIP and destination share a filesystem.
+mv -f -- "$STAGE/$OUT.zip" dist/
+echo "$ZIP"

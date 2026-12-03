@@ -63,6 +63,8 @@ jobs:
         run: |
           python3 -m unittest discover -s scripts/release -p 'test_*.py' -v
           python3 -m py_compile scripts/release/combined_notes.py scripts/release/releases_md.py
+      - name: Test release archive replacement
+        run: bash scripts/release/test-pack.sh
       - name: Validate release workflows
         run: |
           go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7 -shellcheck= -pyflakes= \

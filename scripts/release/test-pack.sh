@@ -1,0 +1,68 @@
+#!/bin/bash
+# Offline regression for scripts/release/pack.sh. Requires Bash and 7z.
+set -eu
+PACK="$(cd "$(dirname "$0")" && pwd)/pack.sh"
+FIXTURE=$(mktemp -d)
+trap 'rm -rf -- "$FIXTURE"' EXIT
+cd "$FIXTURE"
+
+BUILD=fixture-client
+VERSION=v0.0.1
+OS=windows
+OUT="$BUILD-$VERSION-$OS"
+mkdir -p "$BUILD/src" "build/$BUILD" dist
+printf 'program Fixture; begin end.\n' > "$BUILD/src/Fixture.dpr"
+printf 'Fixture readme\n' > "$BUILD/README.md"
+printf 'Fixture release notes\n' > "$BUILD/RELEASE_NOTES.md"
+printf 'fixture client\n' > "build/$BUILD/Fixture.exe"
+
+bash "$PACK" "$BUILD" "$VERSION" "$OS" > package-path
+test "$(cat package-path)" = "dist/$OUT.zip"
+cmp "build/$BUILD/Fixture.exe" "dist/$OUT/Fixture.exe"
+cp "dist/$OUT.zip" original.zip
+cp "build/$BUILD/Fixture.exe" original.exe
+7z x "dist/$OUT.zip" -oextracted > /dev/null
+cmp "build/$BUILD/Fixture.exe" "extracted/$OUT/Fixture.exe"
+cmp "$BUILD/README.md" "extracted/$OUT/README.md"
+cmp "$BUILD/RELEASE_NOTES.md" "extracted/$OUT/RELEASE_NOTES.md"
+
+mkdir fake-bin
+cat > fake-bin/7z <<'SH'
+#!/bin/sh
+printf 'partial archive\n' > "$2"
+exit 1
+SH
+chmod +x fake-bin/7z
+if PATH="$FIXTURE/fake-bin:$PATH" bash "$PACK" "$BUILD" "$VERSION" "$OS"; then
+  echo "packing unexpectedly succeeded with a failing archiver" >&2
+  exit 1
+fi
+cmp original.zip "dist/$OUT.zip"
+cmp original.exe "dist/$OUT/Fixture.exe"
+
+mv "build/$BUILD/Fixture.exe" removed.exe
+if bash "$PACK" "$BUILD" "$VERSION" "$OS"; then
+  echo "packing unexpectedly succeeded with a missing build" >&2
+  exit 1
+fi
+cmp original.zip "dist/$OUT.zip"
+cmp original.exe "dist/$OUT/Fixture.exe"
+
+printf 'replacement client\n' > "build/$BUILD/Fixture.exe"
+bash "$PACK" "$BUILD" "$VERSION" "$OS" > /dev/null
+7z x "dist/$OUT.zip" -oreplacement > /dev/null
+cmp "build/$BUILD/Fixture.exe" "replacement/$OUT/Fixture.exe"
+cmp "build/$BUILD/Fixture.exe" "dist/$OUT/Fixture.exe"
+test -z "$(find dist -maxdepth 1 -type d -name '.pack.*' -print)"
+
+mv "dist/$OUT.zip" valid.zip
+mkdir "dist/$OUT.zip"
+printf 'keep this directory\n' > "dist/$OUT.zip/marker"
+if bash "$PACK" "$BUILD" "$VERSION" "$OS" > package-path; then
+  echo "packing unexpectedly accepted an archive path that is a directory" >&2
+  exit 1
+fi
+test ! -s package-path
+test "$(ls -A "dist/$OUT.zip")" = marker
+cmp "build/$BUILD/Fixture.exe" "dist/$OUT/Fixture.exe"
+test -z "$(find dist -maxdepth 1 -type d -name '.pack.*' -print)"
