@@ -53,6 +53,7 @@ Torque::Gui::Image recolour_body(const Torque::Gui::Image& image, const std::vec
   }
   Torque::Gui::Image out = image;
   for (auto& px : out.pixels) {
+    if (px.a == 0) continue;
     auto it = swap.find(key(px));
     if (it != swap.end()) px = it->second;
   }
