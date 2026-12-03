@@ -316,6 +316,9 @@ void testRotationRule() {
   CHECK(std::fabs(g.y + 1) < 1e-5f && std::fabs(g.x) < 1e-5f);
   // A positive angle about +z turns right: forward (+y) becomes +x.
   const V3 f = graalRotation({0, 0, 1}, kPi / 2).vector({0, 1, 0});
+  const V3 scaled = graalRotation({0, 0, 1e20f}, kPi / 2).vector({0, 1, 0});
+  CHECK(std::fabs(scaled.x - f.x) < 1e-6f && std::fabs(scaled.y - f.y) < 1e-6f &&
+        std::fabs(scaled.z - f.z) < 1e-6f);
   CHECK(std::fabs(f.x - 1) < 1e-5f && std::fabs(f.y) < 1e-5f);
   // A positive angle about +x tilts the view down.
   const V3 d = graalRotation({1, 0, 0}, 0.38f).vector({0, 1, 0});
