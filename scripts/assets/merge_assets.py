@@ -45,10 +45,10 @@ def main():
         sys.exit(__doc__)
     out = sys.argv[1]
     sets = [a.split('=', 1) for a in sys.argv[2:]]
-    seen = {}  # rel (lower) -> list of (version, path, hash, rel)
+    seen = {}  # exact relative path -> list of (version, path, hash, rel)
     for ver, root in sets:
         for rel, p in files(root):
-            seen.setdefault(rel.lower(), []).append((ver, p, digest(p), rel))
+            seen.setdefault(rel, []).append((ver, p, digest(p), rel))
     counts = {'common': 0}
     for key, entries in sorted(seen.items()):
         hashes = {e[2] for e in entries}
