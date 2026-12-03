@@ -6,7 +6,9 @@ FIXTURE=$(mktemp -d)
 trap 'rm -rf -- "$FIXTURE"' EXIT
 ROOT="$FIXTURE/repro with spaces"
 mkdir -p "$ROOT/scripts" "$ROOT/build/fixture-a" "$ROOT/build/fixture-b"
-cp "$SCRIPTS/test.sh" "$SCRIPTS/v7.sh" "$ROOT/scripts/"
+# Keep path handling in the shell on Windows; the copy utility needs no path arguments.
+cat < "$SCRIPTS/test.sh" > "$ROOT/scripts/test.sh"
+cat < "$SCRIPTS/v7.sh" > "$ROOT/scripts/v7.sh"
 
 for PROGRAM in "$ROOT/build/fixture-a/Test One" "$ROOT/build/fixture-b/Test Two"; do
   cat > "$PROGRAM" <<'TEST'

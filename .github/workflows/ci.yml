@@ -69,6 +69,8 @@ jobs:
         run: bash scripts/release/test-stamp.sh
       - name: Test synthetic asset archive
         run: python3 scripts/assets/test_needed_assets.py
+      - name: Test Windows resource generation
+        run: python3 scripts/win/test_make_winres.py
       - name: Validate release workflows
         run: |
           go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7 -shellcheck= -pyflakes= \
@@ -180,6 +182,9 @@ jobs:
       BUILDS: ${{ needs.changes.outputs.builds }}
     steps:
       - uses: actions/checkout@v5
+      - name: Test executable paths with spaces
+        shell: bash
+        run: sh scripts/test-runner-paths.sh
       - name: Install Free Pascal
         shell: pwsh
         run: choco install freepascal -y --no-progress
@@ -201,7 +206,6 @@ jobs:
           if [ "$RUNNER_OS" = Windows ]; then
             pwsh -NoProfile -File scripts/win/check_engine_arch.ps1 -Phase BeforeTests
           fi
-          sh scripts/test-runner-paths.sh
           scripts/test.sh
           if [ "$RUNNER_OS" = Windows ]; then
             pwsh -NoProfile -File scripts/win/check_engine_arch.ps1 -Phase AfterTests
