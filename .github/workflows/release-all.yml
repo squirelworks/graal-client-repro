@@ -421,7 +421,9 @@ jobs:
           if gh release view "$VERSION" > /dev/null 2>&1; then
             echo "== $VERSION exists: replacing its zips and notes"
             gh release upload "$VERSION" "${archives[@]}" --clobber
-            gh release edit "$VERSION" --title "$TITLE" --notes-file notes.md
+            EDIT_ARGS=(--title "$TITLE" --notes-file notes.md)
+            [ "$PUBLISH" != yes ] || EDIT_ARGS+=(--draft=false)
+            gh release edit "$VERSION" "${EDIT_ARGS[@]}"
           else
             DRAFT=""; [ "$PUBLISH" = yes ] || DRAFT="--draft"
             gh release create "$VERSION" "${archives[@]}" $DRAFT --title "$TITLE" \
