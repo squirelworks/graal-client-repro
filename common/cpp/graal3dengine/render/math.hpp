@@ -25,8 +25,9 @@ inline V3 cross(const V3& a, const V3& b) {
 }
 inline float length(const V3& a) { return std::sqrt(dot(a, a)); }
 inline V3 normalize(const V3& a) {
-  const float l = length(a);
-  return l > 1e-12f ? a * (1.0f / l) : V3{0, 0, 0};
+  const double l = std::sqrt(double(a.x) * a.x + double(a.y) * a.y + double(a.z) * a.z);
+  if (!(l > 1e-12f) || !std::isfinite(l)) return {0, 0, 0};
+  return {float(a.x / l), float(a.y / l), float(a.z / l)};
 }
 
 struct V4 {

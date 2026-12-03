@@ -11,6 +11,8 @@ from the `frankenstein-v` series.
 
 ## Unreleased
 
+- Reject `--shot` and `--shot-dir` when no output path is supplied.
+
 - The shared Graal3D engine replies to `GhostAlwaysDone` with
   `ReadyForNormalGhosts` on the same ghost sequence for protocol 24 servers
   that use this startup message.

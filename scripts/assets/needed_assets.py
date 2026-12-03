@@ -191,11 +191,15 @@ def main():
         if a == '--fallback':
             v, o = args[i + 1].split('=', 1)
             fallbacks[v] = o
+    folders = {name for name in os.listdir(src) if os.path.isdir(os.path.join(src, name))}
+    for version, other in fallbacks.items():
+        for label in (version, other):
+            if label not in folders:
+                sys.exit(f'--fallback {version}={other}: no input directory for {label}')
+
     kept, cut = [], []
-    for top in sorted(os.listdir(src)):
+    for top in sorted(folders):
         tp = os.path.join(src, top)
-        if not os.path.isdir(tp):
-            continue
         for d, dirs, names in os.walk(tp):
             dirs.sort()
             for n in sorted(names):

@@ -50,6 +50,24 @@ class SelectionTests(unittest.TestCase):
                 self.assertEqual(select_builds([release, client, shared], self.builds),
                                  sorted(self.builds))
 
+    def test_asset_fixture_only_uses_fast_python_coverage(self):
+        tool = 'scripts/assets/needed_assets.py'
+        fixture = 'scripts/assets/test_needed_assets.py'
+        for paths in ([tool], [fixture], [tool, fixture]):
+            with self.subTest(paths=paths):
+                self.assertEqual(select_builds(paths, self.builds), [])
+        self.assertEqual(select_builds([tool + ' '], self.builds), sorted(self.builds))
+
+        for other in [
+            self.builds[0] + '/src/client.pas',
+            'scripts/assets/a_new_tool.py',
+            '.github/workflows/ci.yml',
+            'unknown-root-file',
+        ]:
+            with self.subTest(other=other):
+                self.assertEqual(select_builds([tool, fixture, other], self.builds),
+                                 sorted(self.builds))
+
     def test_cpp_link_changes_leave_pascal_selection_empty(self):
         paths = [
             'common/cpp/graal3dengine/src/link.cpp',

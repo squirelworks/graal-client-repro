@@ -24,7 +24,18 @@ RELEASE_ONLY = frozenset({
 })
 
 
+# The always-on release-tools job runs the synthetic asset archive regression
+# directly. Keep ordinary coverage for any mixed or unfamiliar change.
+ASSET_FIXTURE_ONLY = frozenset({
+    'scripts/assets/needed_assets.py',
+    'scripts/assets/test_needed_assets.py',
+})
+
+
 def select_builds(paths, available):
+    paths = [path.rstrip('\r\n') for path in paths]
+    if paths and ASSET_FIXTURE_ONLY.issuperset(paths):
+        return []
     available = sorted(set(available))
     selected = set()
     for path in paths:
