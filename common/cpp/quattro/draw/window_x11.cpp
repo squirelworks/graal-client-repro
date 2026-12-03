@@ -2,6 +2,7 @@
 #include "input_keys.hpp"
 
 #ifdef QUATTRO_X11
+#include "x11_clicks.hpp"
 
 #include <X11/Xlib.h>
 #include <X11/Xutil.h>
@@ -82,9 +83,7 @@ class X11Window : public Window {
         in.type = InputEvent::MouseDown;
         in.x = e.xbutton.x;
         in.y = e.xbutton.y;
-        // Two presses within 300 ms count as a double click.
-        in.clicks = (e.xbutton.time - last_click_ < 300) ? 2 : 1;
-        last_click_ = e.xbutton.time;
+        in.clicks = clicks_.press(static_cast<std::uint32_t>(e.xbutton.time), in.x, in.y);
         input_.push_back(in);
       } else if (e.type == KeyPress || e.type == KeyRelease) {
         // Skip the release half of an auto-repeat pair.
@@ -196,7 +195,7 @@ class X11Window : public Window {
   std::string title_;
   std::deque<Key> keys_;
   std::deque<InputEvent> input_;
-  Time last_click_ = 0;
+  detail::X11Clicks clicks_;
   std::set<Key> down_;
   detail::InputKeys gui_keys_;
 };
