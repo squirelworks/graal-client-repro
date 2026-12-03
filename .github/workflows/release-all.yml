@@ -28,8 +28,8 @@ name: release-all
 # Publish defaults to no (draft). Publish = yes publishes them straight away (pressing Run workflow is the
 # go-ahead for all of them at once); no makes drafts as release.yml does.
 # v0.0.4.1 uses the consolidated docs/releases/v0.0.4.1.md checkpoint notes.
-# Other versions: every folder's RELEASE_NOTES.md must mention the version, so a folder
-# without notes for it stops the run before anything is released.
+# Other versions need a nonempty matching What's new section in every selected
+# folder's RELEASE_NOTES.md.
 # Running it again for the same version replaces the zips and notes
 # (with only = some folders, just those zips).
 # Dry run = yes does everything up to the releases and stops there: no
@@ -103,8 +103,8 @@ jobs:
           DELPHI=""; BAD=0
           for B in $ALL; do
             if [ ! -f "$B/RELEASE_NOTES.md" ]; then echo "::error::$B: no RELEASE_NOTES.md"; BAD=1; continue; fi
-            if [ "$VERSION" != v0.0.4.1 ] && ! grep -qF "$VERSION" "$B/RELEASE_NOTES.md"; then
-              echo "::error::$B: RELEASE_NOTES.md says nothing about $VERSION"; BAD=1; continue
+            if [ "$VERSION" != v0.0.4.1 ] && ! python3 -I scripts/release/combined_notes.py --check-notes "$VERSION" "$B"; then
+              echo "::error::$B: RELEASE_NOTES.md has no nonempty section for $VERSION"; BAD=1; continue
             fi
             case "$B" in
               graal-*) ls "$B"/src/*.dpr > /dev/null || { echo "::error::$B: no src/*.dpr"; BAD=1; }
