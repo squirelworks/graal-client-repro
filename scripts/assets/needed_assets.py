@@ -207,15 +207,21 @@ def main():
                 rel = os.path.relpath(full, tp).replace(os.sep, '/')
                 (kept if keep(top, rel, full, tp) else cut).append((top + '/' + rel, full))
     kept, shared = apply_fallbacks(kept, fallbacks)
+    readme_data = None
+    if readme:
+        try:
+            with open(readme, 'rb') as f:
+                readme_data = f.read()
+        except OSError as error:
+            sys.exit(f'--readme {readme}: {error.strerror}')
     with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
         def add(name, data):
             zi = zipfile.ZipInfo('graal-assets/' + name, (2000, 1, 1, 0, 0, 0))
             zi.compress_type = zipfile.ZIP_DEFLATED
             zi.external_attr = 0o644 << 16
             z.writestr(zi, data)
-        if readme:
-            with open(readme, 'rb') as f:
-                add('README.txt', f.read())
+        if readme_data is not None:
+            add('README.txt', readme_data)
         for name, full in sorted(kept):
             with open(full, 'rb') as f:
                 add(name, f.read())

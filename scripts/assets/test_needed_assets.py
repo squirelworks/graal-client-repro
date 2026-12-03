@@ -48,5 +48,31 @@ class NeededAssetsTests(unittest.TestCase):
                 self.assertEqual(result.read('graal-assets/newer/levels/override.nw'), b'newer')
 
 
+    def test_readme_input_must_be_readable_before_replacing_the_archive(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            levels = root / 'assets' / 'fixture' / 'levels'
+            levels.mkdir(parents=True)
+            (levels / 'start.nw').write_bytes(b'synthetic level')
+            archive = root / 'assets.zip'
+            archive.write_bytes(b'previous archive')
+            readme = root / 'missing-readme.txt'
+            command = [sys.executable, str(SCRIPT), str(root / 'assets'), str(archive),
+                       '--readme', str(readme)]
+            result = subprocess.run(command, capture_output=True, text=True, check=False)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertEqual(archive.read_bytes(), b'previous archive')
+            self.assertIn('--readme', result.stderr)
+
+            for content in (b'synthetic README', b''):
+                with self.subTest(content=content):
+                    readme.write_bytes(content)
+                    subprocess.run(command, capture_output=True, text=True, check=True)
+                    with zipfile.ZipFile(archive) as result:
+                        self.assertEqual(result.read('graal-assets/README.txt'), content)
+                        self.assertEqual(result.read('graal-assets/fixture/levels/start.nw'),
+                                         b'synthetic level')
+
+
 if __name__ == '__main__':
     unittest.main()
