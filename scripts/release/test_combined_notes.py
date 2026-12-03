@@ -1,6 +1,8 @@
 """Offline coverage for the combined release notes fallback."""
 import os
 from pathlib import Path
+import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -67,3 +69,29 @@ class CombinedNotesTest(unittest.TestCase):
                         self.assertIn(f'`{name}`', text)
                     for name in unrelated:
                         self.assertNotIn(name, text)
+
+
+    def test_publisher_manifest_selects_exact_regular_files(self):
+        script = Path(combined_notes.__file__).resolve()
+        with tempfile.TemporaryDirectory() as directory:
+            dist = Path(directory) / 'dist'
+            dist.mkdir()
+            expected = [self.zip_name, f'{self.folder}-{self.version}-macos-arm64.zip']
+            for name in expected + [
+                f'{self.folder}-{self.version}.1-windows.zip',
+                f'other-client-{self.version}-windows.zip',
+            ]:
+                (dist / name).touch()
+            (dist / f'{self.folder}-{self.version}-linux.zip').mkdir()
+            command = [sys.executable, '-I', str(script), '--zip-manifest']
+            result = subprocess.run(
+                command + [self.version, self.folder], cwd=directory,
+                text=True, capture_output=True, check=True,
+            )
+            self.assertEqual(result.stdout.splitlines(), [f'dist/{name}' for name in sorted(expected)])
+            empty = subprocess.run(
+                command + [self.version, 'unshipped'], cwd=directory,
+                text=True, capture_output=True, check=False,
+            )
+            self.assertEqual(empty.returncode, 1)
+            self.assertEqual(empty.stdout, '')
