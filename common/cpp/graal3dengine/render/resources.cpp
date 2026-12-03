@@ -128,30 +128,28 @@ std::string Resources::lookupTexturePath(const std::string& name) const {
   const std::string key = lowerName(name);
   std::string path = find(key);
   if (!path.empty()) return path;
-  // No such file: try the image extensions on the name without its own.
-  std::string stem = key;
   const std::string ext = extensionOf(key);
-  if (!ext.empty()) stem = key.substr(0, key.size() - ext.size());
-  // A 5.x client stores downloaded images under their name without an
-  // extension (levels3d/images/<name>), while shapes and the Sky still
-  // name them with one (the Sharp3D capture, 2026-11-24).
-  if (!ext.empty()) {
-    path = find(stem);
-    if (!path.empty()) return path;
-  }
-  for (const char* e : kImageExtensions) {
-    path = find(stem + e);
-    if (!path.empty()) return path;
-  }
-  // A Torque material name can hold dots of its own (`base.marble`); the
-  // engine adds the image extension to the whole name.
-  if (!ext.empty()) {
-    for (const char* e : kImageExtensions) {
-      path = find(key + e);
-      if (!path.empty()) return path;
+  const bool imageExt = std::find(std::begin(kImageExtensions), std::end(kImageExtensions), ext) !=
+                        std::end(kImageExtensions);
+  const auto withImageExtension = [&](const std::string& stem) {
+    for (const char* suffix : kImageExtensions) {
+      const std::string candidate = find(stem + suffix);
+      if (!candidate.empty()) return candidate;
     }
+    return std::string{};
+  };
+  // A dotted material stem (base.marble) gets its image suffix appended.
+  if (!imageExt) {
+    path = withImageExtension(key);
+    if (!path.empty() || ext.empty()) return path;
   }
-  return {};
+  const std::string stem = key.substr(0, key.size() - ext.size());
+  // 5.x also stores textures without their image extension.
+  path = find(stem);
+  if (!path.empty()) return path;
+  path = withImageExtension(stem);
+  if (!path.empty()) return path;
+  return imageExt ? withImageExtension(key) : std::string{};
 }
 
 const Texture* Resources::texture(const std::string& name, bool named) {
