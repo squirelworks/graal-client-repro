@@ -379,6 +379,15 @@ int run_bench(const BenchOptions& o) {
   }
   namespace fs = std::filesystem;
   std::error_code ec;
+  const fs::path shot_dir(o.shot_dir);
+  if (!shot_dir.empty()) {
+    fs::create_directories(shot_dir, ec);
+    if (ec) {
+      std::fprintf(stderr, "could not create screenshot directory %s: %s\n",
+                   o.shot_dir.c_str(), ec.message().c_str());
+      return 1;
+    }
+  }
   const fs::path dir = fs::temp_directory_path(ec) /
                        ("frankenstein-bench-" + std::to_string(std::random_device{}() & 0xFFFFFF));
   std::string error;
@@ -395,6 +404,14 @@ int run_bench(const BenchOptions& o) {
   }
   std::printf("bench: %d x %d, %d s a world, %s\n", o.width, o.height, o.seconds, renderer->description().c_str());
   int status = 0;
+  const auto save_shot = [&](const std::string& name, const Image& image) {
+    if (shot_dir.empty()) return;
+    const auto path = (shot_dir / name).string();
+    if (!Torque::Gui::write_file(path, Torque::Gui::encode_png(image), error)) {
+      std::fprintf(stderr, "%s\n", error.c_str());
+      status = 1;
+    }
+  };
   for (const auto& n : names) {
     BenchWorld w;
     make_bench_world(n, w);
@@ -406,11 +423,7 @@ int run_bench(const BenchOptions& o) {
     std::printf("bench %-8s %-8s %6d frames %7.1f fps  mean %7.2f ms  p50 %7.2f ms  p95 %7.2f ms  %ld triangles  (%s)\n",
                 n.c_str(), world.renderer->name(), t.frames, t.frames / t.seconds, t.mean, t.p50, t.p95, t.triangles,
                 w.title.c_str());
-    if (!o.shot_dir.empty()) {
-      fs::create_directories(o.shot_dir, ec);
-      Torque::Gui::write_file((fs::path(o.shot_dir) / (n + "-" + world.renderer->name() + ".png")).string(),
-                              Torque::Gui::encode_png(frame), error);
-    }
+    save_shot(n + "-" + world.renderer->name() + ".png", frame);
     if (o.compare && std::string(world.renderer->name()) != "software") {
       World3D sw;
       sw.roots = {dir.string()};
@@ -429,9 +442,7 @@ int run_bench(const BenchOptions& o) {
         if (ca[i].share > 0.0005 || cb[i].share > 0.0005)
           std::printf("  %s %.2f%%/%.2f%%", ca[i].name, ca[i].share * 100.0, cb[i].share * 100.0);
       std::printf("\n");
-      if (!o.shot_dir.empty())
-        Torque::Gui::write_file((fs::path(o.shot_dir) / (n + "-software.png")).string(),
-                                Torque::Gui::encode_png(b), error);
+      save_shot(n + "-software.png", b);
     }
     renderer = std::move(world.renderer);
   }
