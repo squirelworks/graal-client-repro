@@ -89,9 +89,9 @@ $(OUT)/obj/test-window.o: $(Q)/draw/window_x11.cpp $(HDRS)
 
 test: $(OUT)/frankenstein-test$(EXE) $(OUT)/frankenstein-6037$(EXE)
 	./$(OUT)/frankenstein-test$(EXE)
-	./$(OUT)/frankenstein-6037$(EXE) 2>/dev/null; test $? -eq 2
-	./$(OUT)/frankenstein-6037$(EXE) --bench all --seconds 1 --shot 2>/dev/null; test $? -eq 2
-	./$(OUT)/frankenstein-6037$(EXE) --bench all --seconds 1 --shot-dir 2>/dev/null; test $? -eq 2
+	./$(OUT)/frankenstein-6037$(EXE) 2>/dev/null; test $$? -eq 2
+	./$(OUT)/frankenstein-6037$(EXE) --bench all --seconds 1 --shot 2>/dev/null; test $$? -eq 2
+	./$(OUT)/frankenstein-6037$(EXE) --bench all --seconds 1 --shot-dir 2>/dev/null; test $$? -eq 2
 
 clean:
 	rm -rf $(OUT)
