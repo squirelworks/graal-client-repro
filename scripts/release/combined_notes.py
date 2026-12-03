@@ -140,7 +140,15 @@ def section(text, version):
     body = []
     collecting = False
     fence = ''
+    comment = False
     for line in text.splitlines(keepends=True):
+        if collecting and not fence and line.startswith('## '):
+            break
+        if collecting and not fence and (comment or re.match(r'^ {0,3}<!--', line)):
+            comment = '-->' not in line
+            if collecting:
+                body.append(line)
+            continue
         fence_line = re.match(r'^ {0,3}(`{3,}|~{3,})(.*)$', line)
         if fence_line:
             marker, rest = fence_line.groups()
@@ -149,7 +157,7 @@ def section(text, version):
                     fence = ''
             elif marker[0] == '~' or '`' not in rest:
                 fence = marker
-        elif not fence and line.startswith('## '):
+        elif not fence and (line.startswith('## ') or re.match(r'^#(?:[ \t]|$)', line.rstrip('\r\n'))):
             if collecting:
                 break
             collecting = line.rstrip() == heading
