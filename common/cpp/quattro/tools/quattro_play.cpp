@@ -112,7 +112,10 @@ int main(int argc, char** argv) {
     else if (a == "--seconds") {
       if (!integer(next(), 0, std::numeric_limits<int>::max(), seconds)) return usage();
     }
-    else if (a == "--shot") shot = next();
+    else if (a == "--shot") {
+      shot = next();
+      if (shot.empty()) return usage();
+    }
     else if (a == "--size") {
       sized = true;
       std::string s = next();

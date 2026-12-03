@@ -49,7 +49,7 @@ def main():
                 if not result.stderr.startswith("usage: quattro-play "):
                     failures.append(label + ": missing actual usage diagnostic")
                 if result.stdout or "no level " in result.stderr or "is not set" in result.stderr:
-                    failures.append(label + ": progressed beyond numeric validation")
+                    failures.append(label + ": progressed beyond argument validation")
             if summary and "level numeric.nw, lobby no\n" not in result.stdout:
                 failures.append(label + ": missing actual offline completion summary")
 
@@ -74,6 +74,9 @@ def main():
                 check(option + "=" + value, missing + [option, value], 2)
         for option in ("--seconds", "--x", "--y", "--size"):
             check(option + " missing value", missing + [option], 2)
+
+        check("--shot missing destination", missing + ["--shot"], 2)
+        check("--shot empty destination", missing + ["--shot", ""], 2)
 
         # The password variable is ABSENT: parsing must reject malformed ports
         # before checking it. Thus even the baseline cannot start a socket.
