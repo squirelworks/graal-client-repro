@@ -75,7 +75,7 @@ def is_map_grid(path):
     level names."""
     try:
         with open(path, 'rb') as f:
-            head = f.read(200)
+            head = f.read(200).lstrip().lower()
     except OSError:
         return False
     return head.startswith(b'"') and (b'.graal"' in head or b'.nw"' in head)

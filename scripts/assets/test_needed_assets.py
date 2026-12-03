@@ -73,6 +73,28 @@ class NeededAssetsTests(unittest.TestCase):
                         self.assertEqual(result.read('graal-assets/fixture/levels/start.nw'),
                                          b'synthetic level')
 
+    def test_map_grid_with_leading_whitespace_and_uppercase_extension(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            assets = root / 'input'
+            version = assets / '2.05r2'
+            version.mkdir(parents=True)
+            (version / 'fixturegrid.txt').write_bytes(b'\r\n  "DAY.NW","NIGHT.GRAAL"\r\n')
+            (version / 'fixturegrid2.png').write_bytes(b'authored image placeholder')
+            (version / 'unrelated.txt').write_bytes(b'plain notes, not a level grid')
+            output = root / 'output.zip'
+            subprocess.run(
+                [sys.executable, str(Path(__file__).with_name('needed_assets.py')),
+                 str(assets), str(output)],
+                check=True,
+                capture_output=True,
+            )
+            with zipfile.ZipFile(output) as archive:
+                self.assertEqual(
+                    sorted(archive.namelist()),
+                    ['graal-assets/2.05r2/fixturegrid.txt', 'graal-assets/2.05r2/fixturegrid2.png'],
+                )
+
 
 if __name__ == '__main__':
     unittest.main()
