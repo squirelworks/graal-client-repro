@@ -48,6 +48,14 @@ class ReleaseIndexTest(unittest.TestCase):
         self.assertEqual(text.splitlines()[:2], original.splitlines()[:2])
         self.assertIn(f'[macOS (Apple silicon)]({BASE}/download/{VERSION}/other-{VERSION}-macos-arm64.zip)', text)
 
+    def test_folder_mentions_in_notes_do_not_select_another_clients_row(self):
+        other = row('other').replace('Notes', 'See [`client`](client/) for comparison')
+        original = other + '\n' + row('client')
+        text, done = update(original, VERSION, ['client'], TODAY, [f'client-{VERSION}-linux.zip'])
+        self.assertEqual(done, {'client'})
+        self.assertEqual(text.splitlines()[0], other)
+        self.assertIn(f'client-{VERSION}-linux.zip', text.splitlines()[1])
+
     def test_no_matching_zip_leaves_snapshot_unchanged(self):
         original = 'snapshot taken from the GitHub releases API on 2026-11-01\n' + row('client')
         self.assertEqual(update(original, VERSION, ['client'], TODAY, []), (original, set()))
