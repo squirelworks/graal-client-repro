@@ -1,10 +1,14 @@
 """Exercise the asset archive CLI using synthetic level payloads."""
 
+from contextlib import redirect_stdout
+from io import StringIO
 from pathlib import Path
+import runpy
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 import zipfile
 
 
@@ -12,6 +16,30 @@ SCRIPT = Path(__file__).with_name('needed_assets.py')
 
 
 class NeededAssetsTests(unittest.TestCase):
+    def test_archive_bytes_do_not_depend_on_zip_creator_platform(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            levels = root / 'input' / 'fixture' / 'levels'
+            levels.mkdir(parents=True)
+            content = b'authored deterministic level'
+            (levels / 'start.nw').write_bytes(content)
+            outputs = []
+            for platform in ('win32', 'linux'):
+                output = root / f'{platform}.zip'
+                with (
+                    patch('sys.platform', platform),
+                    patch('sys.argv', [str(SCRIPT), str(root / 'input'), str(output)]),
+                    redirect_stdout(StringIO()),
+                ):
+                    runpy.run_path(str(SCRIPT), run_name='__main__')
+                outputs.append(output.read_bytes())
+                with zipfile.ZipFile(output) as archive:
+                    entry, = archive.infolist()
+                    self.assertEqual(entry.create_system, 3)
+                    self.assertEqual(entry.external_attr >> 16, 0o644)
+                    self.assertEqual(archive.read(entry), content)
+            self.assertEqual(*outputs)
+
     def test_fallback_requires_exact_path_case(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
