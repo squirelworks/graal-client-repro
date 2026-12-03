@@ -103,6 +103,38 @@ class NeededAssetsTests(unittest.TestCase):
                         self.assertEqual(result.read('graal-assets/fixture/levels/start.nw'),
                                          b'synthetic level')
 
+    def test_cut_list_must_not_replace_the_zip(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            levels = root / 'input' / 'fixture' / 'levels'
+            levels.mkdir(parents=True)
+            (levels / 'start.nw').write_bytes(b'authored level')
+            (levels.parent / 'unused.txt').write_bytes(b'authored cut note')
+            archive = root / 'assets.zip'
+            with zipfile.ZipFile(archive, 'w') as previous:
+                previous.writestr('previous.txt', 'previous archive')
+            original = archive.read_bytes()
+            command = [sys.executable, str(SCRIPT.resolve()), 'input', str(archive), '--list']
+
+            for alias in (str(archive), './assets.zip'):
+                with self.subTest(alias=alias):
+                    result = subprocess.run(command + [alias], cwd=root,
+                                            capture_output=True, text=True, check=False)
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn('--list must write to a different path', result.stderr)
+                    self.assertEqual(archive.read_bytes(), original)
+
+            subprocess.run(command[:-1], cwd=root, capture_output=True, check=True)
+            with zipfile.ZipFile(archive) as packed:
+                self.assertEqual(packed.read('graal-assets/fixture/levels/start.nw'),
+                                 b'authored level')
+
+            subprocess.run(command + ['cut.txt'], cwd=root, capture_output=True, check=True)
+            with zipfile.ZipFile(archive) as packed:
+                self.assertEqual(packed.read('graal-assets/fixture/levels/start.nw'),
+                                 b'authored level')
+            self.assertIn('fixture/unused.txt', (root / 'cut.txt').read_text(encoding='utf-8'))
+
     def test_map_grid_with_leading_whitespace_and_uppercase_extension(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

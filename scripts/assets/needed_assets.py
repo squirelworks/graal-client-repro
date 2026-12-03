@@ -37,7 +37,8 @@ fallback never hands a build a file its own install did not have.
 Everything else is cut: readmes, release notes, help files, language
 files, other fonts, the rest of the resources taken out of the exe, the editor's
 new-level template and object sets of builds with no editor. CUT.txt
-lists what was left out. The zip is deterministic (sorted, fixed times),
+lists what was left out and must be a separate output from OUT.zip.
+The zip is deterministic (sorted, fixed times),
 extracts as graal-assets/, and is never committed.
 """
 import fnmatch, os, re, sys, zipfile
@@ -180,6 +181,15 @@ def apply_fallbacks(kept, fallbacks):
     return out, shared
 
 
+def same_output(first, second):
+    if os.path.normcase(os.path.realpath(first)) == os.path.normcase(os.path.realpath(second)):
+        return True
+    try:
+        return os.path.samefile(first, second)
+    except OSError:
+        return False
+
+
 def main():
     args = sys.argv[1:]
     if len(args) < 2:
@@ -190,6 +200,8 @@ def main():
         readme = args[args.index('--readme') + 1]
     if '--list' in args:
         cut_list = args[args.index('--list') + 1]
+        if same_output(out, cut_list):
+            sys.exit('--list must write to a different path than the output ZIP')
     fallbacks = {}
     for i, a in enumerate(args):
         if a == '--fallback':
