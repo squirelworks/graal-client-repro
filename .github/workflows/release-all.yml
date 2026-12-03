@@ -367,10 +367,16 @@ jobs:
     # the run attached, and notes made of each client's section for this
     # version (scripts/release/combined_notes.py).
     needs: [plan, build, macos, stress, javagraal, zelda-online1, zelda-online2, graalgb]
-    # after the stress jobs; with stress gate = report, also when some failed
+    # A side-client-only plan has no Delphi build or stress job.
+    # With stress gate = report, continue after a failed stress job.
     if: >-
-      always() && inputs.dry_run != 'yes' && needs.build.result == 'success' &&
-      (needs.stress.result == 'success' || inputs.stress_gate != 'block') &&
+      always() && inputs.dry_run != 'yes' && needs.plan.result == 'success' &&
+      (needs.build.result == 'success' ||
+       (needs.build.result == 'skipped' && needs.plan.outputs.delphi == '' &&
+        (needs.javagraal.result == 'success' || needs.zelda-online1.result == 'success' ||
+         needs.zelda-online2.result == 'success' || needs.graalgb.result == 'success'))) &&
+      (needs.stress.result == 'success' || inputs.stress_gate != 'block' ||
+       (needs.plan.outputs.delphi == '' && needs.stress.result == 'skipped')) &&
       needs.stress.result != 'cancelled' && needs.javagraal.result != 'cancelled' &&
       needs.zelda-online1.result != 'cancelled' && needs.zelda-online2.result != 'cancelled' &&
       needs.graalgb.result != 'cancelled' &&
