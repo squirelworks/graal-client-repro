@@ -86,16 +86,18 @@ def update(text, version, folders, today, zips):
         out.append(line)
     if not done:
         return text, done
-    text = '\n'.join(out)
+    rows = '\n'.join(out)
+    rows_changed = rows != text
     # the Level key names every level the table uses
     out = []
-    for line in text.split('\n'):
+    for line in rows.split('\n'):
         if line.startswith('**Level**') and not re.search(r' ' + re.escape(level) + r'[ :]', line):
             line = line.rstrip() + f' {level}: every client released together; see its release notes.'
         out.append(line)
     text = '\n'.join(out)
-    text = re.sub(r'(snapshot taken from the GitHub releases API on )\d{4}-\d{2}-\d{2}',
-                  r'\g<1>' + today, text)
+    if rows_changed:
+        text = re.sub(r'(snapshot taken from the GitHub releases API on )\d{4}-\d{2}-\d{2}',
+                      r'\g<1>' + today, text)
     return text, done
 
 
@@ -141,7 +143,7 @@ def main():
         print('no RELEASES.md; nothing to update')
         return 0
     with open(path, encoding='utf-8') as f:
-        text = f.read()
+        original = f.read()
     zips = os.environ.get('ZIPS', '').split()
     if not zips:
         print('ZIPS must list the ZIPs uploaded by the release job', file=sys.stderr)
@@ -156,8 +158,8 @@ def main():
         except (OSError, subprocess.CalledProcessError, ValueError) as error:
             print(f'Could not verify published release assets: {error}', file=sys.stderr)
             return 2
-    text, done = update(text, version, folders, datetime.date.today().isoformat(), zips)
-    if done:
+    text, done = update(original, version, folders, datetime.date.today().isoformat(), zips)
+    if text != original:
         with open(path, 'w', encoding='utf-8') as f:
             f.write(text)
     missing = sorted(set(folders) - done)
