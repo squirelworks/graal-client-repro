@@ -73,15 +73,32 @@ KEEP_PATHS = {
 EDITOR_VERSIONS = {'2.05r2', '2.17.1'}
 
 
+MAP_GRID_CELL = rb'"(?:[^"]|"")*"|[^", \t]+'
+MAP_GRID_ROW = re.compile(
+    rb'(?:' + MAP_GRID_CELL + rb')?(?:[ \t]*,[ \t]*(?:' + MAP_GRID_CELL + rb')?)*'
+)
+MAP_GRID_CELLS = re.compile(MAP_GRID_CELL)
+
+
 def is_map_grid(path):
-    """A level-name grid as the map code reads it: a comma list of quoted
-    level names."""
+    """Recognize a quoted grid header and comma-separated level cells."""
+    first_row = True
+    found_level = False
     try:
         with open(path, 'rb') as f:
-            head = f.read(200).lstrip().lower()
+            for line in f:
+                row = line.strip()
+                if not row:
+                    continue
+                if (first_row and not row.startswith(b'"')) or not MAP_GRID_ROW.fullmatch(row):
+                    return False
+                first_row = False
+                for cell in MAP_GRID_CELLS.finditer(row):
+                    if cell.group().strip(b'"').lower().endswith((b'.graal', b'.nw')):
+                        found_level = True
     except OSError:
         return False
-    return head.startswith(b'"') and (b'.graal"' in head or b'.nw"' in head)
+    return found_level
 
 
 # The 1998-99 betas (b1 .. b15, b4a, b5a, b9a): their installs keep levels
