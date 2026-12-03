@@ -12,6 +12,20 @@ SCRIPT = Path(__file__).with_name('needed_assets.py')
 
 
 class NeededAssetsTests(unittest.TestCase):
+    def test_optional_player_name_font_is_retained(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            version = root / 'assets' / '2.15'
+            version.mkdir(parents=True)
+            (version / 'TEMPSITC.TTF').write_bytes(b'authored font placeholder')
+            (version / 'other.ttf').write_bytes(b'unused placeholder')
+            archive = root / 'assets.zip'
+            subprocess.run([sys.executable, str(SCRIPT), str(version.parent), str(archive)],
+                           check=True, capture_output=True)
+            with zipfile.ZipFile(archive) as packed:
+                self.assertEqual(packed.namelist(), ['graal-assets/2.15/TEMPSITC.TTF'])
+                self.assertEqual(packed.read(packed.namelist()[0]), b'authored font placeholder')
+
     def test_fallback_versions_must_exist_before_replacing_the_archive(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

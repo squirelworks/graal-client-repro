@@ -34,7 +34,7 @@ unless every kept file of OTHER is also in VERSION's install, so a
 fallback never hands a build a file its own install did not have.
 
 Everything else is cut: readmes, release notes, help files, language
-files, fonts, the rest of the resources taken out of the exe, the editor's
+files, other fonts, the rest of the resources taken out of the exe, the editor's
 new-level template and object sets of builds with no editor. CUT.txt
 lists what was left out. The zip is deterministic (sorted, fixed times),
 extracts as graal-assets/, and is never committed.
@@ -50,6 +50,7 @@ KEEP_TOP = [
     'head0.png', 'head0.gif', 'sword1.png', 'sword1.gif',
     'shield1.png', 'shield1.gif', 'wbow*.gif', 'wbow*.png',
     'wbomb*.gif', 'wbomb*.png', 'baddy*.gif',
+    'tempsitc.ttf',  # optional player-name font in GHudFont
     'arrays.dat', 'arrays2.dat', 'objects.dat', 'listserver.txt',
     'start.nw', 'start2.nw',
     # map grids (setmap / the M key) and their pictures
