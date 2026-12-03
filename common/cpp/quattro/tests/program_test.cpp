@@ -551,6 +551,16 @@ void test_offline() {
   CHECK(p.me().status == status);
   CHECK(!p.action("doM", true) && !p.action("moveUp", true));
 
+  write(root / "levels/tutorial/sparse.gmap",
+        "GRMAP001\nWIDTH 3\nHEIGHT 2\nLEVELNAMES\n"
+        "\"\",\"maze_a-1.graal\",\"maze_b-1.graal\"\n"
+        "\"maze_b-2.graal\",\"\",\"maze_c-1.graal\"\nLEVELNAMESEND\n");
+  CHECK(p.start_offline("sparse.gmap", 30, 30));
+  CHECK(p.level_name() == "maze_a-1.graal");
+  CHECK(p.start_offline("sparse.gmap", 30, 30, "maze_c-1.graal"));
+  CHECK(p.level_name() == "maze_c-1.graal");
+  CHECK(!p.start_offline("sparse.gmap", 30, 30, "missing-sparse-part.graal"));
+
   CHECK(!p.start_offline("missing.gmap", 30, 30));
   CHECK(p.start_offline("maze_a-1.graal", 10, 12));  // a level alone, found below levels/
   CHECK(p.level_name() == "maze_a-1.graal" && p.me().x == 10);

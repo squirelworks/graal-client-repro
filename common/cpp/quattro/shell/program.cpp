@@ -698,6 +698,12 @@ bool Program::start_offline(const std::string& file, double x, double y, const s
   offline_dir_ = std::filesystem::path(path).parent_path().string();
   // The 2.x Training starts in the centre cell (b-2 of 3 x 3).
   std::string first = part.empty() ? gmap_.at(gmap_.width / 2, gmap_.height / 2) : part;
+  if (part.empty() && first.empty()) {
+    // A sparse map can leave the centre vacant. Start at its first named part.
+    const auto available = std::find_if(gmap_.names.begin(), gmap_.names.end(),
+                                        [](const std::string& name) { return !name.empty(); });
+    if (available != gmap_.names.end()) first = *available;
+  }
   return !first.empty() && load_offline_level(first);
 }
 
