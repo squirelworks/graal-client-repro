@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """The notes of the one release that holds every client of a version.
 
+    python3 -I scripts/release/combined_notes.py --zip-manifest VERSION FOLDER ...
     python3 -I scripts/release/combined_notes.py v0.0.4 graal-b1-19980906 ... > notes.md
 
 Every client of a version goes out in ONE GitHub release, tagged with the
@@ -18,6 +19,7 @@ its "What's new" section in its RELEASE_NOTES.md at the tag, and how many
 zips it has (GitHub lists the zips under Assets anyway).
 """
 import os
+from pathlib import Path
 import re
 import sys
 
@@ -194,11 +196,29 @@ def full_notes(version, folders, zips):
     return '\n'.join(out)
 
 
+def zip_manifest(version, folders, dist):
+    archives = {path.name for path in dist.glob('*.zip') if path.is_file()}
+    names = {name for folder in folders for name in client_zips(folder, version, archives)}
+    return [dist / name for name in sorted(names)]
+
+
 def main():
-    if len(sys.argv) < 3:
+    args = sys.argv[1:]
+    if args[:1] == ['--zip-manifest']:
+        if len(args) < 3:
+            print('Usage: combined_notes.py --zip-manifest VERSION FOLDER ...', file=sys.stderr)
+            return 2
+        paths = zip_manifest(args[1], args[2:], Path('dist'))
+        if not paths:
+            print(f'No ZIPs for selected clients at {args[1]}', file=sys.stderr)
+            return 1
+        for path in paths:
+            print(path.as_posix())
+        return 0
+    if len(args) < 2:
         print(__doc__.strip(), file=sys.stderr)
         return 2
-    version, folders = sys.argv[1], sys.argv[2:]
+    version, folders = args[0], args[1:]
     folders.sort(key=lambda f: (build_date(f), version_key(f), f))
     # ZIPS: the release's zip file names, space-separated (optional)
     zips = [os.path.basename(z) for z in os.environ.get('ZIPS', '').split()]

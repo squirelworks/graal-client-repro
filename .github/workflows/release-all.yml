@@ -402,8 +402,9 @@ jobs:
           [ "$ZELDA1" = yes ] && F="$F zelda-online1-Z3V102"
           [ "$ZELDA2" = yes ] && F="$F zelda-online2-Z3V103"
           [ "$GRAALGB" = yes ] && F="$F graalgb-1.10"
-          ZIPS=$(ls dist/*-"$VERSION"*.zip)
-          echo "$(echo $ZIPS | wc -w) zips for $(echo $F | wc -w) clients"
+          ZIPS=$(python3 -I scripts/release/combined_notes.py --zip-manifest "$VERSION" $F)
+          mapfile -t archives <<< "$ZIPS"
+          echo "${#archives[@]} zips for $(echo $F | wc -w) clients"
           if [ "$VERSION" = v0.0.4.1 ]; then
             # GitHub already lists the zips under Assets, so the notes do not.
             cp docs/releases/v0.0.4.1.md notes.md
@@ -413,11 +414,11 @@ jobs:
           TITLE="Graal clients $VERSION"
           if gh release view "$VERSION" > /dev/null 2>&1; then
             echo "== $VERSION exists: replacing its zips and notes"
-            gh release upload "$VERSION" $ZIPS --clobber
+            gh release upload "$VERSION" "${archives[@]}" --clobber
             gh release edit "$VERSION" --title "$TITLE" --notes-file notes.md
           else
             DRAFT=""; [ "$PUBLISH" = yes ] || DRAFT="--draft"
-            gh release create "$VERSION" $ZIPS $DRAFT --title "$TITLE" \
+            gh release create "$VERSION" "${archives[@]}" $DRAFT --title "$TITLE" \
               --notes-file notes.md --target "$GITHUB_SHA"
           fi
           printf 'zips=%s\n' "${ZIPS//$'\n'/ }" >> "$GITHUB_OUTPUT"
