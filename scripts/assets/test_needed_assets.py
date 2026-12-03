@@ -12,6 +12,22 @@ SCRIPT = Path(__file__).with_name('needed_assets.py')
 
 
 class NeededAssetsTests(unittest.TestCase):
+    def test_music_paths_keep_top_level_midi_directory(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            assets = root / 'assets'
+            version = assets / '2.05r2'
+            (version / 'midis').mkdir(parents=True)
+            (version / 'midis' / 'fixture.mid').write_bytes(b'authored MIDI placeholder')
+            (version / 'midis' / 'readme.txt').write_bytes(b'not a MIDI track')
+            archive = root / 'assets.zip'
+            subprocess.run([sys.executable, str(SCRIPT), str(assets), str(archive)],
+                           check=True, capture_output=True)
+            with zipfile.ZipFile(archive) as packed:
+                self.assertEqual(packed.namelist(), ['graal-assets/2.05r2/midis/fixture.mid'])
+                self.assertEqual(packed.read(packed.namelist()[0]), b'authored MIDI placeholder')
+
+
     def test_optional_player_name_font_is_retained(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
