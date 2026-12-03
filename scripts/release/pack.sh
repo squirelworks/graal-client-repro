@@ -36,8 +36,17 @@ if [ -f "$BUILD/release-files" ]; then
     # Windows checkouts can give release-files CRLF line endings. The CR
     # is a separator, not part of the file name (also keep a final bare line).
     F=${F%$'\r'}
-    # a file, or a folder such as the macOS graal304-torque.app
-    [ -n "$F" ] && [ -e "build/$BUILD/$F" ] && cp -R "build/$BUILD/$F" "$STAGE/$OUT/"
+    SRC="build/$BUILD/$F"
+    [ -n "$F" ] && [ -e "$SRC" ] || continue
+    # The Torque host's app target can leave a partial directory behind.
+    if [ "${F##*/}" = graal304-torque.app ]; then
+      if [ ! -f "$SRC/Contents/Info.plist" ] ||
+         [ ! -f "$SRC/Contents/MacOS/graal304-torque" ]; then
+        echo "$SRC: incomplete Torque application bundle" >&2
+        exit 1
+      fi
+    fi
+    cp -R "$SRC" "$STAGE/$OUT/"
   done < "$BUILD/release-files"
 fi
 if [ -z "$(ls "$STAGE/$OUT")" ]; then echo "$BUILD: no program was built" >&2; exit 1; fi
