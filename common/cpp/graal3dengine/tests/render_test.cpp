@@ -1393,6 +1393,8 @@ void testResources() {
   write(root / "images" / "stone.bmp", solidBmp(4, 4, 10, 120, 30));
   write(root / "images" / "sky" / "sky_fr.bmp", solidBmp(3, 3, 1, 2, 3));
   write(root / "images" / "junk.png", {1, 2, 3});
+  write(root / "images" / "panel.bmp", solidBmp(2, 2, 190, 30, 20));
+  write(root / "images" / "panel.marble.bmp", solidBmp(2, 2, 20, 30, 190));
   // As a 5.x client stores a download: no extension (Sharp3D capture).
   write(root / "images" / "km001fc0", solidBmp(2, 2, 40, 50, 60));
 
@@ -1409,6 +1411,10 @@ void testResources() {
   CHECK(stone && stone->width == 4 && isColor(stone->pixels[0], 10, 120, 30));
   CHECK(res.texture("sky_fr") != nullptr);       // no extension: tried as .bmp
   CHECK(res.texture("sky_fr.png") != nullptr);   // another extension falls back too
+  const Texture* dotted = res.texture("panel.marble");
+  CHECK(dotted && isColor(dotted->pixels[0], 20, 30, 190));
+  const Texture* plain = res.texture("panel.bmp");
+  CHECK(plain && isColor(plain->pixels[0], 190, 30, 20));
   CHECK(res.texture("junk.png") == nullptr);
   CHECK(res.missing().count("junk.png") == 0);
   CHECK(res.texture("shared-sky.png", false) == nullptr);
