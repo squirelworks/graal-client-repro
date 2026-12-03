@@ -98,7 +98,10 @@ int main(int argc, char** argv) {
     else if (a == "--y") { if (!coordinate(next(), start_y)) return usage(); }
     else if (a == "--headless") headless = true;
     else if (a == "--seconds") { if (!integer(next(), 0, std::numeric_limits<int>::max(), seconds)) return usage(); }
-    else if (a == "--shot") shot = next();
+    else if (a == "--shot") {
+      shot = next();
+      if (shot.empty()) return usage();
+    }
     else if (a == "--renderer") { if (!Frank::parse_renderer(next(), renderer)) return usage(); }
     else if (a == "--max-fps") { if (!integer(next(), 0, 1000, max_fps)) return usage(); }
     else if (a == "--no-fps") show_fps = false;
@@ -108,7 +111,10 @@ int main(int argc, char** argv) {
       if (i + 1 < argc && argv[i + 1][0] != '-') bench_world = argv[++i];
     }
     else if (a == "--compare") compare = true;
-    else if (a == "--shot-dir") shot_dir = next();
+    else if (a == "--shot-dir") {
+      shot_dir = next();
+      if (shot_dir.empty()) return usage();
+    }
     else if (a == "--size") {
       const std::string v = next();
       const size_t x = v.find('x');

@@ -41,8 +41,9 @@ cmp original.zip "dist/$OUT.zip"
 cmp original.exe "dist/$OUT/Fixture.exe"
 
 mv "build/$BUILD/Fixture.exe" removed.exe
+printf 'stale non-Windows client\n' > "build/$BUILD/Fixture"
 if bash "$PACK" "$BUILD" "$VERSION" "$OS"; then
-  echo "packing unexpectedly succeeded with a missing build" >&2
+  echo "packing unexpectedly succeeded with a missing Windows build" >&2
   exit 1
 fi
 cmp original.zip "dist/$OUT.zip"
@@ -54,6 +55,13 @@ bash "$PACK" "$BUILD" "$VERSION" "$OS" > /dev/null
 cmp "build/$BUILD/Fixture.exe" "replacement/$OUT/Fixture.exe"
 cmp "build/$BUILD/Fixture.exe" "dist/$OUT/Fixture.exe"
 test -z "$(find dist -maxdepth 1 -type d -name '.pack.*' -print)"
+
+# Reusing a build directory after cross-compiling must not mix executables.
+printf 'non-Windows client\n' > "build/$BUILD/Fixture"
+bash "$PACK" "$BUILD" "$VERSION" windows > /dev/null
+7z x "dist/$OUT.zip" -owindows-mixed > /dev/null
+cmp "build/$BUILD/Fixture.exe" "windows-mixed/$OUT/Fixture.exe"
+test -z "$(find "windows-mixed/$OUT" -type f -name Fixture -print)"
 
 mv "dist/$OUT.zip" valid.zip
 mkdir "dist/$OUT.zip"
