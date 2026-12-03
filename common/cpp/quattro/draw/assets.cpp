@@ -66,16 +66,28 @@ const Torque::Gui::Image* Assets::image(const std::string& name) {
 
 const Files::Gani* Assets::gani(const std::string& name) {
   std::string key = lower(name);
-  if (key.size() > 5 && key.compare(key.size() - 5, 5, ".gani") == 0) key.resize(key.size() - 5);
-  auto it = ganis_.find(key);
-  if (it != ganis_.end()) return it->second.get();
-  std::unique_ptr<Files::Gani> g;
-  std::vector<std::uint8_t> bytes;
-  if (read(key + ".gani", bytes)) {
-    g = std::make_unique<Files::Gani>();
-    if (!Files::read_gani(std::string_view(reinterpret_cast<const char*>(bytes.data()), bytes.size()), *g)) g.reset();
-  }
-  return (ganis_[key] = std::move(g)).get();
+  const bool has_suffix = key.size() > 5 && key.compare(key.size() - 5, 5, ".gani") == 0;
+  if (has_suffix) key.resize(key.size() - 5);
+  auto load = [&](GaniCache& cache, const std::string& cache_key, const std::string& filename)
+      -> const CachedGani& {
+    auto [it, inserted] = cache.try_emplace(cache_key);
+    auto& entry = it->second;
+    if (inserted) {
+      std::vector<std::uint8_t> bytes;
+      entry.found = read(filename, bytes);
+      if (entry.found) {
+        entry.gani = std::make_unique<Files::Gani>();
+        if (!Files::read_gani(std::string_view(reinterpret_cast<const char*>(bytes.data()), bytes.size()),
+                              *entry.gani)) entry.gani.reset();
+      }
+    }
+    return entry;
+  };
+  const std::string canonical = key + ".gani";
+  const auto& entry = load(ganis_, key, canonical);
+  const std::string requested = has_suffix ? name : name + ".gani";
+  if (entry.found || requested == canonical) return entry.gani.get();
+  return load(exact_ganis_[key], requested, requested).gani.get();
 }
 
 bool Assets::missing_gani_file(const std::string& basename) const {
@@ -93,6 +105,7 @@ void Assets::forget(const std::string& name) {
   std::string g = key;
   if (g.size() > 5 && g.compare(g.size() - 5, 5, ".gani") == 0) g.resize(g.size() - 5);
   ganis_.erase(g);
+  exact_ganis_.erase(g);
   for (auto it = bodies_.begin(); it != bodies_.end();) {
     if (it->first.compare(0, key.size() + 1, key + ",") == 0) it = bodies_.erase(it);
     else ++it;
@@ -100,7 +113,7 @@ void Assets::forget(const std::string& name) {
 }
 
 void Assets::put_gani(const std::string& name, Files::Gani g) {
-  ganis_[lower(name)] = std::make_unique<Files::Gani>(std::move(g));
+  ganis_[lower(name)] = {true, std::make_unique<Files::Gani>(std::move(g))};
 }
 
 void Assets::put_image(const std::string& name, Torque::Gui::Image img, std::vector<Torque::Gui::Color> palette) {

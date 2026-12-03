@@ -7,6 +7,9 @@
 #include "../files/level.hpp"
 #include "check.hpp"
 
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
 #include <string>
 
 using namespace Quattro;
@@ -239,6 +242,80 @@ const char* kWalk =
     " 10 8 17, 200 8 1\n"
     "PLAYSOUND step.wav 0 0\n"
     "ANIEND\n";
+
+void test_mixed_case_gani_path() {
+  namespace fs = std::filesystem;
+  struct OwnedDirectory {
+    fs::path path;
+    ~OwnedDirectory() {
+      if (path.empty()) return;
+      std::error_code ec;
+      fs::remove_all(path, ec);
+      CHECK(!ec);
+    }
+  } root;
+  std::error_code ec;
+  const auto temp = fs::temp_directory_path(ec);
+  CHECK(!ec);
+  if (ec) return;
+  for (int attempt = 0; attempt < 32; ++attempt) {
+    const auto candidate = temp / ("quattro-gani-case-" + std::to_string(std::rand()));
+    if (fs::create_directory(candidate, ec)) {
+      root.path = candidate;
+      break;
+    }
+    if (ec && ec != std::errc::file_exists) {
+      CHECK(!ec);
+      return;
+    }
+  }
+  CHECK(!root.path.empty());
+  if (root.path.empty()) return;
+
+  const auto write = [&](const char* name, const char* data) {
+    std::ofstream out(root.path / name);
+    out << data;
+    out.close();
+    CHECK(out.good());
+    return out.good();
+  };
+  const char* one = "SINGLEDIRECTION\nANI\n1 0 0\nANIEND\n";
+  const char* two = "SINGLEDIRECTION\nANI\n1 0 0\n1 1 0\nANIEND\n";
+  Draw::Assets assets({root.path.string()});
+
+  CHECK(assets.gani("fixturewalk") == nullptr);
+  if (!write("FixtureWalk.GANI", one)) return;
+  const auto* gani = assets.gani("FixtureWalk.GANI");
+  CHECK(gani && gani->steps.size() == 1);
+  if (!write("FixtureWalk.GANI", two)) return;
+  assets.forget("fixturewalk.gani");
+  gani = assets.gani("FixtureWalk.GANI");
+  CHECK(gani && gani->steps.size() == 2);
+
+  if (!write("canonical.gani", one)) return;
+  const auto* canonical = assets.gani("canonical");
+  CHECK(canonical && canonical->steps.size() == 1);
+  CHECK(assets.gani("Canonical.GANI") == canonical);
+
+  // These controls require distinct case variants on the test filesystem.
+  const bool case_insensitive = fs::exists(root.path / "fixturewalk.gani", ec);
+  CHECK(!ec);
+  if (ec || case_insensitive) return;
+
+  if (!write("FIXTUREWALK.GANI", one)) return;
+  const auto* other = assets.gani("FIXTUREWALK.GANI");
+  CHECK(other && other->steps.size() == 1);
+  CHECK(gani != other);
+  CHECK(assets.gani("FixtureWalk.GANI") == gani);
+  CHECK(assets.gani("FIXTUREWALK.GANI") == other);
+
+  if (!write("Canonical.GANI", two)) return;
+  CHECK(assets.gani("Canonical.GANI") == canonical);
+  if (!write("broken.gani", "not a GANI")) return;
+  if (!write("Broken.GANI", one)) return;
+  CHECK(assets.gani("Broken.GANI") == nullptr);
+  CHECK(assets.gani("broken") == nullptr);
+}
 
 void test_gani() {
   Files::Gani g;
@@ -545,6 +622,7 @@ int main() {
   test_gmap();
   test_world_passes();
   test_gani();
+  test_mixed_case_gani_path();
   test_actor_drawing();
   test_body_colours();
   test_hud();

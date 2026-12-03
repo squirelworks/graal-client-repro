@@ -42,7 +42,14 @@ class Assets {
   bool read(const std::string& name, std::vector<std::uint8_t>& out) const;
   std::vector<std::string> dirs_;
   std::map<std::string, std::unique_ptr<Torque::Gui::Image>> images_;
-  std::map<std::string, std::unique_ptr<Files::Gani>> ganis_;
+  struct CachedGani {
+    bool found = false;
+    std::unique_ptr<Files::Gani> gani;
+  };
+  using GaniCache = std::map<std::string, CachedGani>;
+  GaniCache ganis_;
+  // Exact-spelling fallbacks must not alias another spelling or a lowercase miss.
+  std::map<std::string, GaniCache> exact_ganis_;
   std::map<std::string, std::vector<Torque::Gui::Color>> palettes_;
   std::map<std::string, std::unique_ptr<Torque::Gui::Image>> bodies_;
 };
