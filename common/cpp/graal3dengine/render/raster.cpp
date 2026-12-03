@@ -12,18 +12,11 @@ Rasterizer::Rasterizer(Frame frame) : frame_(frame), depth_(size_t(std::max(0, f
 void Rasterizer::setView(const View& view) {
   view_ = view;
   worldToCamera_ = view.cameraToWorld.rigidInverse();
-  float fov = view.fovDegrees;
-  if (!(fov > 1.0f)) fov = 1.0f;
-  if (fov > 179.0f) fov = 179.0f;
-  const float halfTan = std::tan(fov * 3.14159265358979f / 360.0f);
-  focal_ = (frame_.width * 0.5f) / halfTan;
+  focal_ = (frame_.width * 0.5f) / horizontalHalfFovTangent(view.fovDegrees);
 }
 
 bool projectPoint(const View& view, int width, int height, const V3& world, float& sx, float& sy, float& depth) {
-  float fov = view.fovDegrees;
-  if (!(fov > 1.0f)) fov = 1.0f;
-  if (fov > 179.0f) fov = 179.0f;
-  const float focal = (width * 0.5f) / std::tan(fov * 3.14159265358979f / 360.0f);
+  const float focal = (width * 0.5f) / horizontalHalfFovTangent(view.fovDegrees);
   const V3 c = view.cameraToWorld.rigidInverse().point(world);  // x right, y forward, z up
   depth = c.y;
   if (!(c.y > view.nearPlane)) return false;

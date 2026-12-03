@@ -207,7 +207,8 @@ void flareTriangles(const Scene& scene, Resources& res, int width, int height, c
   st.additive = f.blendMode != 1;
   // A quad at distance d spanning the view exactly (the rasterizer's
   // field of view is horizontal).
-  const float d = std::max(1.0f, scene.view.nearPlane * 2), halfTan = std::tan(scene.view.fovDegrees * 0.5f * 3.14159265f / 180.0f);
+  const float d = std::max(1.0f, scene.view.nearPlane * 2);
+  const float halfTan = horizontalHalfFovTangent(scene.view.fovDegrees);
   const float hx = d * halfTan, hy = hx * float(height) / float(width);
   const V3 c = eye + forward * d;
   RasterVertex q[4];
