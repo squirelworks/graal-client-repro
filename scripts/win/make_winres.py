@@ -84,7 +84,8 @@ def main():
             if not check:
                 with open(rc, "w", newline="\n") as f:
                     f.write(RC.format(prog=prog, desc=describe(folder)))
-        with open(dpr, newline="") as f:
+        # The directives are ASCII. Preserve legacy source bytes and line endings.
+        with open(dpr, encoding="utf-8", errors="surrogateescape", newline="") as f:
             text = f.read()
         directive = "{$R %s.rc}" % prog
         if directive in text:
@@ -99,7 +100,7 @@ def main():
                + "  flags ($0100 NX_COMPAT, $0040 DYNAMIC_BASE; the relocations come from -WR" + nl
                + "  in the Windows build flags). }" + nl
                + "{$IFDEF MSWINDOWS}{$IFDEF FPC}%s{$SETPEOPTFLAGS $0140}{$ENDIF}{$ENDIF}" % directive)
-        with open(dpr, "w", newline="") as f:
+        with open(dpr, "w", encoding="utf-8", errors="surrogateescape", newline="") as f:
             f.write(text.replace(APPTYPE, APPTYPE + add))
     for m in missing:
         print(("missing: " if check else "made: ") + m)
