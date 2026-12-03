@@ -120,6 +120,8 @@ jobs:
           python3 -I scripts/art/hook_res.py --check
       - name: Build (Delphi mode)
         run: BUILD_JOBS=$(nproc) scripts/build.sh $BUILDS
+      - name: Test executable paths with spaces
+        run: sh scripts/test-runner-paths.sh
       - name: Unit tests
         run: scripts/test.sh
       # A tar keeps the execute bits that loopback needs; artifacts drop them.
@@ -199,6 +201,7 @@ jobs:
           if [ "$RUNNER_OS" = Windows ]; then
             pwsh -NoProfile -File scripts/win/check_engine_arch.ps1 -Phase BeforeTests
           fi
+          sh scripts/test-runner-paths.sh
           scripts/test.sh
           if [ "$RUNNER_OS" = Windows ]; then
             pwsh -NoProfile -File scripts/win/check_engine_arch.ps1 -Phase AfterTests
