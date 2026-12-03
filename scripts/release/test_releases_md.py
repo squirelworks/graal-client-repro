@@ -19,6 +19,18 @@ def row(folder, download='none'):
 
 
 class ReleaseIndexTest(unittest.TestCase):
+    def test_escaped_pipes_do_not_shift_release_columns(self):
+        original = row('client').replace('Client', r'Client \| Edition').replace(
+            'Notes', r'Notes \| examples',
+        )
+        text, done = update(original, VERSION, ['client'], TODAY, [f'client-{VERSION}-linux.zip'])
+        link = f'[Linux]({BASE}/download/{VERSION}/client-{VERSION}-linux.zip)'
+        expected = original.replace(' 0.0.5 | v0.0.5 | none ',
+                                    f' 0.0.6 | [{VERSION}]({BASE}/tag/{VERSION}) | {link} ')
+        self.assertEqual(done, {'client'})
+        self.assertEqual(text, expected)
+
+
     def test_omitted_macos_zip_is_not_carried_forward(self):
         old = f'[macOS]({BASE}/download/v0.0.5/client-v0.0.5-macos-arm64.zip)'
         text, done = update(row('client', old), VERSION, ['client'], TODAY, [

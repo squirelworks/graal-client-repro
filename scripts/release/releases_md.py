@@ -39,6 +39,18 @@ def version_parts(level):
     return None
 
 
+def split_table_row(line):
+    """Split at Markdown table separators and preserve escaped cell text."""
+    cells = []
+    start = 0
+    for token in re.finditer(r'\\.|(\|)', line):
+        if token[1]:
+            cells.append(line[start:token.start()])
+            start = token.end()
+    cells.append(line[start:])
+    return cells
+
+
 def update(text, version, folders, today, zips):
     names = {os.path.basename(zip_path) for zip_path in zips}
     downloads = {}
@@ -56,7 +68,7 @@ def update(text, version, folders, today, zips):
     done = set()
     for line in text.split('\n'):
         if line.startswith('|'):
-            cells = line.split('|')
+            cells = split_table_row(line)
             # | Client | Folder | Token | Rebuilt from | Level | Release | Download | Notes |
             if len(cells) >= 9:
                 match = re.match(r'\s*\[`([^`]+)`\]\(', cells[2])
