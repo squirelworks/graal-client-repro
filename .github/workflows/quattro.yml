@@ -47,18 +47,47 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: ${{ github.event_name == 'pull_request' && '0' || '1' }}
+      - name: Identify package-only pull requests
+        if: github.event_name == 'pull_request'
+        id: scope
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          selector=$(mktemp) || exit 0
+          trap 'rm -f -- "$selector"' EXIT
+          if [[ "$PR_BASE" =~ ^[0-9a-f]{40}$ ]] &&
+             git show "$PR_BASE:common/cpp/quattro/tests/package_only.py" > "$selector" &&
+             python3 -I "$selector" "$PR_BASE" "$PR_HEAD"; then
+            echo 'package_only=true' >> "$GITHUB_OUTPUT"
+          fi
+      - name: Test package-only PR classification
+        run: python3 -B common/cpp/quattro/tests/test_package_only.py
+      - name: Check release archive replacement
+        if: steps.scope.outputs.package_only == 'true'
+        run: |
+          if ! command -v 7z >/dev/null; then
+            sudo apt-get update && sudo apt-get install -y p7zip-full
+          fi
+          bash scripts/release/test-pack.sh
       - name: Install zlib, bzip2 and Xlib
+        if: steps.scope.outputs.package_only != 'true'
         run: sudo apt-get update && sudo apt-get install -y zlib1g-dev libbz2-dev libx11-dev valgrind python3
       - name: Build and test
+        if: steps.scope.outputs.package_only != 'true'
         run: make -C common/cpp/quattro test
       - name: Diagnose a failed program test
-        if: failure()
+        if: failure() && steps.scope.outputs.package_only != 'true'
         run: valgrind --error-exitcode=1 --track-origins=yes common/cpp/quattro/build/program-test
       - name: Check weapon scripts and program memory
+        if: steps.scope.outputs.package_only != 'true'
         run: |
           valgrind --error-exitcode=1 --leak-check=full --errors-for-leak-kinds=definite,indirect common/cpp/quattro/build/scripts-test
           valgrind --error-exitcode=1 --leak-check=full --errors-for-leak-kinds=definite,indirect common/cpp/quattro/build/program-test
       - name: Check with address and undefined behavior sanitizers
+        if: steps.scope.outputs.package_only != 'true'
         run: |
           make -C common/cpp/quattro clean
           make -C common/cpp/quattro test CXXFLAGS='-std=c++17 -Wall -Wextra -Werror -O1 -g -fsanitize=address,undefined,float-cast-overflow -fno-sanitize-recover=float-cast-overflow -fno-omit-frame-pointer'
