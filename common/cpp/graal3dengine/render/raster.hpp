@@ -20,6 +20,12 @@ struct View {
   float farPlane = 1000.0f;  // nothing past it is drawn
 };
 
+inline float horizontalHalfFovTangent(float fov) {
+  if (!(fov > 1.0f)) fov = 1.0f;
+  if (fov > 179.0f) fov = 179.0f;
+  return std::tan(fov * 3.14159265358979f / 360.0f);
+}
+
 struct RasterVertex {
   V3 position;           // world space
   float u = 0, v = 0;    // texture coordinates

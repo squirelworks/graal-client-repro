@@ -1801,6 +1801,12 @@ void testSunFlare() {
   CHECK(isColor(shot(320, 0), 0, 0, 0));
   CHECK(isColor(shot(225, -10), 200, 50, 0));  // off once 14 degrees down
   CHECK(isColor(shot(225, -18), 0, 0, 0));
+  // Projection clamps a positive sub-degree FOV to one degree. The
+  // flare must still cover every pixel in the clamped view.
+  scene.view.fovDegrees = 0.25f;
+  shot(227, 0);
+  for (uint32_t c : px) CHECK(isColor(c, 200, 50, 0));
+  scene.view.fovDegrees = View{}.fovDegrees;
   // Blend mode 1 is opaque; others add.
   scene.flare.blendMode = 1;
   CHECK(isColor(shot(227, 30), 200, 50, 0));
