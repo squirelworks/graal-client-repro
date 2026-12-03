@@ -26,8 +26,8 @@ struct Texture {
   int width = 0, height = 0;
   std::vector<uint32_t> pixels;  // row-major, top row first
   bool empty() const { return width <= 0 || height <= 0; }
-  // Nearest texel, wrapping in both directions.
-  uint32_t sample(float u, float v) const;
+  // Nearest texel, wrapping unless clamped to the edges.
+  uint32_t sample(float u, float v, bool clamp = false) const;
   // The four nearest texels blended by distance (as a GL_LINEAR texture
   // draws), wrapping in both directions, or held at the edges when
   // `clamp` is set (a sky-box face, so one edge does not bleed into the
