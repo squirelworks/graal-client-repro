@@ -63,6 +63,20 @@ class CombinedNotesTest(unittest.TestCase):
                     f'{example}\n\n- Fixture change.',
                 )
 
+    def test_release_plan_requires_the_exact_section(self):
+        path = Path(combined_notes.ROOT, self.folder, 'RELEASE_NOTES.md')
+        args = ['combined_notes.py', '--check-notes', self.version, self.folder]
+        with patch.object(sys, 'argv', args):
+            self.assertEqual(combined_notes.main(), 0)
+            for text in (
+                f"## What's new in {self.version}0\n\n- Later version.\n",
+                f"## Known issues\n\nMentioned {self.version} here only.\n",
+                f"## What's new in {self.version}\n\n## Known issues\n",
+            ):
+                with self.subTest(text=text):
+                    path.write_text(text, encoding='utf-8')
+                    self.assertEqual(combined_notes.main(), 1)
+
     def test_zip_attribution_requires_exact_client_and_version(self):
         stem = f'{self.folder}-{self.version}'
         expected = [

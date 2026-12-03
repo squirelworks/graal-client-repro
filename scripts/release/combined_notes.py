@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """The notes of the one release that holds every client of a version.
 
+    python3 -I scripts/release/combined_notes.py --check-notes VERSION FOLDER
     python3 -I scripts/release/combined_notes.py --zip-manifest VERSION FOLDER ...
     python3 -I scripts/release/combined_notes.py v0.0.4 graal-b1-19980906 ... > notes.md
 
@@ -222,6 +223,13 @@ def zip_manifest(version, folders, dist):
 
 def main():
     args = sys.argv[1:]
+    if args[:1] == ['--check-notes']:
+        if len(args) != 3:
+            print('Usage: combined_notes.py --check-notes VERSION FOLDER', file=sys.stderr)
+            return 2
+        version, folder = args[1:]
+        text = Path(ROOT, folder, 'RELEASE_NOTES.md').read_text(encoding='utf-8')
+        return 0 if section(text, version) else 1
     if args[:1] == ['--zip-manifest']:
         if len(args) < 3:
             print('Usage: combined_notes.py --zip-manifest VERSION FOLDER ...', file=sys.stderr)
