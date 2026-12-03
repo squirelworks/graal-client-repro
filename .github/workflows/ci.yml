@@ -71,6 +71,8 @@ jobs:
         run: python3 scripts/assets/test_needed_assets.py
       - name: Test asset merge path matching
         run: python3 scripts/assets/test_merge_assets.py
+      - name: Test shared-root archive input preservation
+        run: python3 scripts/assets/test_shared_root.py
       - name: Test Windows resource generation
         run: python3 scripts/win/test_make_winres.py
       - name: Validate release workflows

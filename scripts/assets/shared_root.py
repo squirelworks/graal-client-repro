@@ -186,6 +186,16 @@ def check(folder, sets):
     return bad == 0
 
 
+def same_file(first, second):
+    """Whether two output/input names refer to the same file."""
+    if os.path.normcase(os.path.realpath(first)) == os.path.normcase(os.path.realpath(second)):
+        return True
+    try:
+        return os.path.samefile(first, second)
+    except OSError:
+        return False
+
+
 def main(argv):
     chains = {k: list(v) for k, v in CHAINS.items()}
     args, readme_file, check_dir = [], None, None
@@ -213,6 +223,8 @@ def main(argv):
         sys.exit(__doc__)
     src, out = args
     sets = installs(src, chains)
+    if any(same_file(out, full) for files in sets.values() for full in files.values()):
+        sys.exit('output ZIP must not overwrite a source asset')
     root, over, allowed = plan(sets)
     extra = open(readme_file, encoding='utf-8').read() if readme_file else ''
     write_zip(out, root, over, allowed, readme(root, over, allowed, extra))
