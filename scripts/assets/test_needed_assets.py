@@ -12,6 +12,34 @@ SCRIPT = Path(__file__).with_name('needed_assets.py')
 
 
 class NeededAssetsTests(unittest.TestCase):
+    def test_fallback_requires_exact_path_case(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / 'assets'
+            newer = source / 'newer' / 'levels'
+            older = source / 'older' / 'levels'
+            newer.mkdir(parents=True)
+            older.mkdir(parents=True)
+            (newer / 'Blue.png').write_bytes(b'authored matching bytes')
+            original = older / 'blue.png'
+            original.write_bytes(b'authored matching bytes')
+            output = root / 'assets.zip'
+            output.write_bytes(b'previous archive sentinel')
+            args = [sys.executable, str(SCRIPT), str(source), str(output),
+                    '--fallback', 'newer=older']
+            result = subprocess.run(args, capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn('levels/blue.png', result.stderr)
+            self.assertEqual(output.read_bytes(), b'previous archive sentinel')
+
+            intermediate = older / 'renaming.png'
+            original.rename(intermediate)
+            intermediate.rename(older / 'Blue.png')
+            subprocess.run(args, check=True, capture_output=True)
+            with zipfile.ZipFile(output) as packed:
+                self.assertEqual(packed.namelist(), ['graal-assets/older/levels/Blue.png'])
+
+
     def test_music_paths_keep_top_level_midi_directory(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

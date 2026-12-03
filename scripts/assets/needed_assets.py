@@ -155,13 +155,13 @@ def digest(path):
 
 
 def apply_fallbacks(kept, fallbacks):
-    """Leave out of VERSION's folder what its fallback has byte for byte."""
+    """Leave out files the fallback has at the same path, byte for byte."""
     if not fallbacks:
         return kept, []
     by_version = {}
     for name, full in kept:
         v, rel = name.split('/', 1)
-        by_version.setdefault(v, {})[rel.lower()] = full
+        by_version.setdefault(v, {})[rel] = full
     drop = set()
     for v, o in fallbacks.items():
         own, other = by_version.get(v, {}), by_version.get(o, {})
@@ -177,7 +177,7 @@ def apply_fallbacks(kept, fallbacks):
     out, shared = [], []
     for name, full in kept:
         v, rel = name.split('/', 1)
-        (shared if (v, rel.lower()) in drop else out).append((name, full))
+        (shared if (v, rel) in drop else out).append((name, full))
     return out, shared
 
 
