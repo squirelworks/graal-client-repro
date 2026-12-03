@@ -56,6 +56,33 @@ class ReleaseIndexTest(unittest.TestCase):
         self.assertEqual(text.splitlines()[0], other)
         self.assertIn(f'client-{VERSION}-linux.zip', text.splitlines()[1])
 
+    def test_older_rerun_leaves_newer_index_and_snapshot_unchanged(self):
+        original = ('snapshot taken from the GitHub releases API on 2026-11-01\n'
+                    + row('client', 'newer downloads'))
+        tag = 'v0.0.4.2'
+        result = update(original, tag, ['client'], TODAY, [f'client-{tag}-windows.zip'])
+        self.assertEqual(result, (original, set()))
+
+    def test_mixed_rerun_uses_numeric_order_and_updates_only_eligible_rows(self):
+        older = row('older').replace('0.0.5', '0.0.9')
+        newer = row('newer').replace('0.0.5', '0.0.11')
+        tag = 'v0.0.10'
+        text, done = update(older + '\n' + newer, tag, ['older', 'newer'], TODAY, [
+            f'older-{tag}-linux.zip', f'newer-{tag}-linux.zip',
+        ])
+        self.assertEqual(done, {'older'})
+        self.assertIn(f'older-{tag}-linux.zip', text.splitlines()[0])
+        self.assertEqual(text.splitlines()[1], newer)
+
+    def test_same_numbered_tag_can_refresh_downloads(self):
+        tag = 'v0.0.5'
+        text, done = update(row('client', 'old downloads'), tag, ['client'], TODAY, [
+            f'client-{tag}-linux.zip',
+        ])
+        self.assertEqual(done, {'client'})
+        self.assertIn(f'client-{tag}-linux.zip', text)
+        self.assertNotIn('old downloads', text)
+
     def test_no_matching_zip_leaves_snapshot_unchanged(self):
         original = 'snapshot taken from the GitHub releases API on 2026-11-01\n' + row('client')
         self.assertEqual(update(original, VERSION, ['client'], TODAY, []), (original, set()))
