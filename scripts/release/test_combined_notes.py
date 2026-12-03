@@ -63,6 +63,31 @@ class CombinedNotesTest(unittest.TestCase):
                     f'{example}\n\n- Fixture change.',
                 )
 
+    def test_release_plan_accepts_valid_level_two_heading_syntax(self):
+        path = Path(combined_notes.ROOT, self.folder, 'RELEASE_NOTES.md')
+        args = ['combined_notes.py', '--check-notes', self.version, self.folder]
+        heading = f"What's new in {self.version}"
+        with patch.object(sys, 'argv', args):
+            for label in (f'##\t{heading} ##', f'## {heading}   ', f'## {heading}'):
+                with self.subTest(label=label):
+                    text = f'# Fixture\n\n{label}\n\n- Change.\n\n##\tKnown issues ###\n\n- Omit.\n'
+                    path.write_text(text, encoding='utf-8')
+                    self.assertEqual(combined_notes.main(), 0)
+                    self.assertEqual(combined_notes.section(text, self.version), '- Change.')
+            for invalid in (f'    ## {heading}', f'### {heading}', f'## {heading}#'):
+                with self.subTest(invalid=invalid):
+                    text = f'# Fixture\n\n{invalid}\n\n- Omit.\n'
+                    path.write_text(text, encoding='utf-8')
+                    self.assertEqual(combined_notes.main(), 1)
+
+    def test_indented_list_headings_do_not_select_or_end_release_section(self):
+        heading = f"What's new in {self.version}"
+        nested = f'- Example\n\n  ## {heading}\n\n  Nested only.\n'
+        self.assertEqual(combined_notes.section(nested, self.version), '')
+        body = '- Change group\n\n  ## Nested subsection\n\n  Nested item.\n\n- Keep this item.'
+        text = f'## {heading}\n\n{body}\n\n## Known issues\n\n- Omit.'
+        self.assertEqual(combined_notes.section(text, self.version), body)
+
     def test_release_plan_requires_the_exact_section(self):
         path = Path(combined_notes.ROOT, self.folder, 'RELEASE_NOTES.md')
         args = ['combined_notes.py', '--check-notes', self.version, self.folder]

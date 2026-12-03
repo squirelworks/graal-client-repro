@@ -134,9 +134,12 @@ def track(folder):
     return 'Delphi stand-in'
 
 
+H2_HEADING = re.compile(r'##(?:[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*)?')
+
+
 def section(text, version):
-    """The bullets under '## What's new in <version>', or '' if none."""
-    heading = f"## What's new in {version}"
+    """The bullets under the column-zero level-two version heading, or '' if none."""
+    heading = f"What's new in {version}"
     body = []
     collecting = False
     fence = ''
@@ -149,10 +152,10 @@ def section(text, version):
                     fence = ''
             elif marker[0] == '~' or '`' not in rest:
                 fence = marker
-        elif not fence and line.startswith('## '):
+        elif not fence and (title := H2_HEADING.fullmatch(line.rstrip('\r\n'))):
             if collecting:
                 break
-            collecting = line.rstrip() == heading
+            collecting = title[1] == heading
             continue
         if collecting:
             body.append(line)
