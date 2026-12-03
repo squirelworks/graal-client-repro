@@ -25,15 +25,17 @@ name: release-all
 #     fails; report releases anyway and leaves the failures in the run;
 #     off (the default) skips it;
 #   - points RELEASES.md at the new releases.
-# Publish defaults to no (draft). Publish = yes publishes them straight away (pressing Run workflow is the
-# go-ahead for all of them at once); no makes drafts as release.yml does.
+# For the combined release, publish = yes creates a public release or publishes
+# an existing draft. With publish = no, a new release is a draft and an existing
+# release keeps its visibility. Both modes update an existing tag's ZIPs and notes.
 # v0.0.4.1 uses the consolidated docs/releases/v0.0.4.1.md checkpoint notes.
 # Other versions need a nonempty matching What's new section in every selected
 # folder's RELEASE_NOTES.md.
 # Running it again for the same version replaces the zips and notes
 # (with only = some folders, just those zips).
-# Dry run = yes does everything up to the releases and stops there: no
-# tag, no release, no RELEASES.md commit; the zips stay in the run.
+# Dry run = yes runs the plan and applicable Delphi build, packaging, and stress
+# jobs. It skips the four side-release jobs, the combined release, and the
+# RELEASES.md update. Any ZIPs built by the run stay in its artifacts.
 on:
   workflow_dispatch:
     inputs:
@@ -42,7 +44,7 @@ on:
         required: true
         default: v0.0.5
       publish:
-        description: Publish straight away (no = drafts to review)
+        description: Publish now (no = new combined release is a draft; existing releases are still updated)
         type: choice
         options: ['yes', 'no']
         default: 'no'
@@ -65,7 +67,7 @@ on:
         options: ['off', 'block', 'report']
         default: 'off'
       dry_run:
-        description: Dry run (yes = plan, build, pack and stress only; nothing is released)
+        description: Dry run (yes = plan and applicable Delphi jobs only; skip releases and index updates)
         type: choice
         options: ['no', 'yes']
         default: 'no'
