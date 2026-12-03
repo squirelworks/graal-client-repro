@@ -84,6 +84,13 @@ jobs:
       - name: Hide the per-client releases
         if: inputs.hide == 'yes'
         run: |
+          failed=0
           while read -r T; do
-            gh release edit "$T" --draft=true > /dev/null && echo "drafted $T"
+            if gh release edit "$T" --draft=true > /dev/null; then
+              echo "drafted $T"
+            else
+              echo "could not draft $T" >&2
+              failed=1
+            fi
           done < tags.txt
+          [ "$failed" -eq 0 ]
