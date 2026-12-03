@@ -74,3 +74,28 @@ test ! -s package-path
 test "$(ls -A "dist/$OUT.zip")" = marker
 cmp "build/$BUILD/Fixture.exe" "dist/$OUT/Fixture.exe"
 test -z "$(find dist -maxdepth 1 -type d -name '.pack.*' -print)"
+
+
+# A directory left by a partial Torque app build is not a runnable bundle.
+APP=graal304-torque.app
+APP_PATH="build/$BUILD/$APP"
+MAC_OUT="$BUILD-$VERSION-macos-aarch64"
+printf '%s\n' "$APP" > "$BUILD/release-files"
+mkdir -p "$APP_PATH/Contents/MacOS"
+printf 'fixture plist\n' > "$APP_PATH/Contents/Info.plist"
+printf 'fixture launcher\n' > "$APP_PATH/Contents/MacOS/graal304-torque"
+bash "$PACK" "$BUILD" "$VERSION" macos-aarch64 > /dev/null
+7z x "dist/$MAC_OUT.zip" -otorque-app > /dev/null
+cmp "$APP_PATH/Contents/Info.plist" "torque-app/$MAC_OUT/$APP/Contents/Info.plist"
+cmp "$APP_PATH/Contents/MacOS/graal304-torque" \
+    "torque-app/$MAC_OUT/$APP/Contents/MacOS/graal304-torque"
+cp "dist/$MAC_OUT.zip" valid-mac.zip
+
+mv "$APP_PATH/Contents/MacOS/graal304-torque" valid-launcher
+if bash "$PACK" "$BUILD" "$VERSION" macos-aarch64 > package-path; then
+  echo "packing unexpectedly accepted a Torque bundle without its launcher" >&2
+  exit 1
+fi
+test ! -s package-path
+cmp valid-mac.zip "dist/$MAC_OUT.zip"
+cmp valid-launcher "dist/$MAC_OUT/$APP/Contents/MacOS/graal304-torque"
