@@ -480,7 +480,18 @@ void test_offline() {
   Shell::Options opt;
   opt.assets = root.string();
   HeldWindow win;
+  const auto absolute_map = (root / "levels/tutorial/maze.gmap").string();
+  {
+    HeldWindow window;
+    Shell::Program program(*prof, Shell::Options{}, window);
+    CHECK(program.start_offline(absolute_map, 30, 30));
+    CHECK(program.offline());
+    CHECK(program.level_name() == "maze_b-2.graal");
+    CHECK(program.world().have_level && program.world().level.tile(0, 0) == 4);
+  }
   Shell::Program p(*prof, opt, win);
+  CHECK(p.start_offline(absolute_map, 30, 30));
+  CHECK(p.level_name() == "maze_b-2.graal");
   CHECK(p.start_offline("maze.gmap", 30, 30));
   CHECK(p.offline());
   CHECK(p.level_name() == "maze_b-2.graal");  // the centre cell of 3 x 2
