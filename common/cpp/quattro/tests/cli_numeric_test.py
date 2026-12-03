@@ -31,13 +31,16 @@ def main():
         (root / "levels").mkdir()
         # The production NW reader supplies the all-zero board for this header.
         (root / "levels" / "numeric.nw").write_bytes(b"GLEVNW01\n")
-        base = ["--build", "6.03r7", "--secure-login", "off", "--assets", str(root), "--headless"]
+        base = ["--build", "6.03r7", "--secure-login", "off", "--headless"]
+        (root / "relative").mkdir()
+        (root / "relative" / "numeric.nw").write_bytes(b"GLEVNW01\n")
 
-        def check(label, args, code, *, timeout=2.0, summary=False):
+        def check(label, args, code, *, timeout=2.0, summary=False, assets=True):
             nonlocal checks
             checks += 1
             try:
-                result = subprocess.run([player] + base + args, cwd=root, env=env,
+                asset_args = ["--assets", str(root)] if assets else []
+                result = subprocess.run([player] + base + asset_args + args, cwd=root, env=env,
                                         stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                         text=True, timeout=timeout, check=False)
             except subprocess.TimeoutExpired:
@@ -57,6 +60,9 @@ def main():
         check("authored offline finite control",
               ["--offline", "numeric.nw", "--size", "64x64", "--x", "-2.25",
                "--y", "1.5", "--seconds", "1"], 0, timeout=4, summary=True)
+        check("explicit relative offline level without asset root",
+              ["--offline", "relative/numeric.nw", "--size", "64x64", "--seconds", "1"],
+              0, timeout=4, summary=True, assets=False)
         # On the old code this one real run is unbounded; kill/reap after2s.
         check("negative duration must reject before play",
               ["--offline", "numeric.nw", "--size", "64x64", "--seconds", "-1"], 2)

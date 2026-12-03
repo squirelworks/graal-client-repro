@@ -531,8 +531,11 @@ bool Program::load_offline_level(const std::string& name, bool anchor_recursive)
   if (!offline_dir_.empty()) dirs.push_back(offline_dir_ + "/");
   for (const auto& root : roots()) dirs.insert(dirs.end(), {root + "/levels/", root + "/"});
   std::string path;
-  // A whole path (the 6.x start screen hands over the one it found).
-  if (std::filesystem::path(name).is_absolute() && read_file(name, data)) path = name;
+  // The start screen hands over an absolute path. A typed starting path
+  // with a directory is also resolved directly, relative to the caller.
+  const std::filesystem::path requested(name);
+  if ((requested.is_absolute() || (anchor_recursive && requested.has_parent_path())) &&
+      read_file(name, data)) path = name;
   for (const std::string& dir : dirs) {
     if (!path.empty()) break;
     if (read_file(dir + name, data)) path = dir + name;
