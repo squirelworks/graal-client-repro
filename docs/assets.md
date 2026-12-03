@@ -199,9 +199,13 @@ pictures. So 2.17.1 draws its built-in start screen unless
 some start-screen branches list `embedded/images/...` through
 `AssetPath`, which would follow the fallback to `2.22/`.)
 
+The default client asset filter keeps a supplied top-level `TEMPSITC.TTF`.
+The shared HUD uses it for player names and falls back to the built-in
+name font if it cannot load it.
+
 Cut, because no rebuilt client opens them: readmes, `newfeatures*`,
 `commands.rtf`, `npcprogramming.doc`, `DINPUTDLL-bug.txt`, language files,
-`TEMPSITC.TTF`, `loadingscreen.jpg`, `headsconfig.txt`,
+`loadingscreen.jpg`, `headsconfig.txt`,
 `servermessage.html`, `soundicon.png`, `opps.png`, the other resources
 taken out of the exes (forms, cursors, icons, strings, `screenimg2.jpg`),
 the 2.22 editor object sets (`tileobjects/`) and `new1.nw`. When a build
