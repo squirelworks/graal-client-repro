@@ -163,7 +163,9 @@ const Texture* Resources::texture(const std::string& name, bool named) {
   const std::string path = lookupTexturePath(key);
   if (path.empty()) {
     note("Graal3D: texture " + name + " is not here");
-    if (named) missing_.insert(key);
+    // A later named lookup must still be able to request an absent texture.
+    if (!named) return nullptr;
+    missing_.insert(key);
   } else {
     std::vector<uint8_t> bytes;
     auto t = std::make_unique<Texture>();
