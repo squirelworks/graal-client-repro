@@ -95,6 +95,43 @@ class ReleaseIndexTest(unittest.TestCase):
         self.assertIn(f'client-{tag}-linux.zip', text)
         self.assertNotIn('old downloads', text)
 
+    def test_identical_same_tag_replay_preserves_snapshot(self):
+        seed = ('snapshot taken from the GitHub releases API on 2026-11-01\n'
+                '**Level** is the newest release of that client.\n'
+                + row('client'))
+        windows = f'client-{VERSION}-windows.zip'
+        original, _ = update(seed, VERSION, ['client'], TODAY, [windows])
+        later = '2026-11-30'
+        replay, done = update(original, VERSION, ['client'], later, [windows])
+        self.assertEqual((replay, done), (original, {'client'}))
+
+        linux = f'client-{VERSION}-linux.zip'
+        changed, done = update(original, VERSION, ['client'], later, [windows, linux])
+        self.assertEqual(done, {'client'})
+        self.assertIn(f'snapshot taken from the GitHub releases API on {later}', changed)
+        self.assertIn(linux, changed)
+
+    def test_noop_cli_does_not_write_index(self):
+        windows = f'client-{VERSION}-windows.zip'
+        seed = 'snapshot taken from the GitHub releases API on 2026-11-01\n' + row('client')
+        original, _ = update(seed, VERSION, ['client'], TODAY, [windows])
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            index = root / 'RELEASES.md'
+            index.write_text(original, encoding='utf-8')
+            os.utime(index, (1700000000, 1700000000))
+            old_mtime = index.stat().st_mtime_ns
+            script = root / 'scripts' / 'release' / 'releases_md.py'
+            script.parent.mkdir(parents=True)
+            with (
+                patch.object(releases_md, '__file__', str(script)),
+                patch.object(releases_md.sys, 'argv', ['releases_md.py', VERSION, 'client']),
+                patch.dict(os.environ, {'ZIPS': windows}),
+            ):
+                self.assertEqual(releases_md.main(), 0)
+            self.assertEqual(index.read_text(encoding='utf-8'), original)
+            self.assertEqual(index.stat().st_mtime_ns, old_mtime)
+
     def test_no_matching_zip_leaves_snapshot_unchanged(self):
         original = 'snapshot taken from the GitHub releases API on 2026-11-01\n' + row('client')
         self.assertEqual(update(original, VERSION, ['client'], TODAY, []), (original, set()))
