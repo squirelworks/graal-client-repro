@@ -1410,6 +1410,11 @@ void testResources() {
   CHECK(res.texture("sky_fr") != nullptr);       // no extension: tried as .bmp
   CHECK(res.texture("sky_fr.png") != nullptr);   // another extension falls back too
   CHECK(res.texture("junk.png") == nullptr);
+  CHECK(res.missing().count("junk.png") == 0);
+  CHECK(res.texture("shared-sky.png", false) == nullptr);
+  CHECK(res.missing().count("shared-sky.png") == 0);
+  CHECK(res.texture("SHARED-SKY.png") == nullptr);
+  CHECK(res.missing().count("shared-sky.png") == 1);
   const Texture* bare = res.texture("km001fc0.png");  // named with .png, stored without
   CHECK(bare && bare->width == 2 && isColor(bare->pixels[0], 40, 50, 60));
   CHECK(res.shape("later.3ds") == nullptr);
