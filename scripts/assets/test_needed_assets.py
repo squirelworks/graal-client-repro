@@ -163,7 +163,7 @@ class NeededAssetsTests(unittest.TestCase):
                                  b'authored level')
             self.assertIn('fixture/unused.txt', (root / 'cut.txt').read_text(encoding='utf-8'))
 
-    def test_map_grid_with_leading_whitespace_and_uppercase_extension(self):
+    def test_map_grids_with_near_and_late_level_names(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             assets = root / 'input'
@@ -171,7 +171,15 @@ class NeededAssetsTests(unittest.TestCase):
             version.mkdir(parents=True)
             (version / 'fixturegrid.txt').write_bytes(b'\r\n  "DAY.NW","NIGHT.GRAAL"\r\n')
             (version / 'fixturegrid2.png').write_bytes(b'authored image placeholder')
-            (version / 'unrelated.txt').write_bytes(b'plain notes, not a level grid')
+            (version / 'sparsegrid.txt').write_bytes(b'"",' * 80 + b'"START.NW"\r\n')
+            (version / 'sparsegrid2.png').write_bytes(b'authored sparse image placeholder')
+            (version / 'mixedgrid.txt').write_bytes(b'"A.NW",B.NW\r\nC.GRAAL,D.NW\r\n')
+            (version / 'mixedgrid2.png').write_bytes(b'authored mixed image placeholder')
+            (version / 'unrelated.txt').write_bytes(b'plain notes mentioning "START.NW"')
+            (version / 'quotednotes.txt').write_bytes(
+                b'"Heading"\r\n' + b'unrelated prose ' * 20 + b'references "START.NW"\r\n'
+            )
+            (version / 'quotednotes2.png').write_bytes(b'excluded image placeholder')
             output = root / 'output.zip'
             subprocess.run(
                 [sys.executable, str(Path(__file__).with_name('needed_assets.py')),
@@ -182,7 +190,14 @@ class NeededAssetsTests(unittest.TestCase):
             with zipfile.ZipFile(output) as archive:
                 self.assertEqual(
                     sorted(archive.namelist()),
-                    ['graal-assets/2.05r2/fixturegrid.txt', 'graal-assets/2.05r2/fixturegrid2.png'],
+                    [
+                        'graal-assets/2.05r2/fixturegrid.txt',
+                        'graal-assets/2.05r2/fixturegrid2.png',
+                        'graal-assets/2.05r2/mixedgrid.txt',
+                        'graal-assets/2.05r2/mixedgrid2.png',
+                        'graal-assets/2.05r2/sparsegrid.txt',
+                        'graal-assets/2.05r2/sparsegrid2.png',
+                    ],
                 )
 
 
