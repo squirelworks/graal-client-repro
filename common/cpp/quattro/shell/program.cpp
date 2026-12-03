@@ -525,7 +525,7 @@ std::string Program::window_title() const {
   return "Graal " + short_label(profile_.label) + " - " + server;
 }
 
-bool Program::load_offline_level(const std::string& name) {
+bool Program::load_offline_level(const std::string& name, bool anchor_recursive) {
   std::string data, err;
   std::vector<std::string> dirs;
   if (!offline_dir_.empty()) dirs.push_back(offline_dir_ + "/");
@@ -537,12 +537,14 @@ bool Program::load_offline_level(const std::string& name) {
     if (!path.empty()) break;
     if (read_file(dir + name, data)) path = dir + name;
   }
+  bool found_below = false;
   if (path.empty() && !opt_.assets.empty()) {
     path = find_below(opt_.assets + "/levels", name);
     if (path.empty() || !read_file(path, data)) {
       if (log) log("offline: no level " + name);
       return false;
     }
+    found_below = true;
   }
   if (path.empty()) return false;
   Files::Level lv;
@@ -557,6 +559,9 @@ bool Program::load_offline_level(const std::string& name) {
     std::filesystem::path fp(name);
     if (offline_dir_.empty()) offline_dir_ = fp.parent_path().string();
     level_name_ = fp.filename().string();
+  } else if (anchor_recursive && found_below && offline_dir_.empty()) {
+    // A standalone level found by basename can also have sibling links.
+    offline_dir_ = std::filesystem::path(path).parent_path().string();
   }
   me_.level = level_name_;
   player_killing_ = true;  // noplayerkilling is per level
@@ -666,7 +671,7 @@ bool Program::start_offline(const std::string& file, double x, double y, const s
   window_.set_title(window_title());
   const bool is_gmap = lower_name(file).size() > 5 && lower_name(file).compare(file.size() - 5, 5, ".gmap") == 0;
   walker_.clamp = true;
-  if (!is_gmap) return load_offline_level(file);
+  if (!is_gmap) return load_offline_level(file, true);
   std::string data, path, err;
   if (!opt_.assets.empty()) {
     for (const std::string& dir : {opt_.assets + "/levels/", opt_.assets + "/"})

@@ -413,6 +413,43 @@ void test_offline_finite_coordinate_movement() {
   fs::remove_all(root); // only the uniquely created, owned fixture directory
 }
 
+void test_offline_recursive_level_links() {
+  const auto* profile = Net::find_profile("4.04r2");
+  CHECK(profile);
+  if (!profile) return;
+  namespace fs = std::filesystem;
+  const auto root = fs::temp_directory_path() /
+      ("quattro-offline-links-" + std::to_string(
+          std::chrono::steady_clock::now().time_since_epoch().count()));
+  const bool owns_root = fs::create_directory(root);
+  CHECK(owns_root);
+  if (!owns_root) return; // never clean up a directory this test did not create
+  const std::string start = "GLEVNW01\nLINK next.nw 0 0 64 64 30 30\n";
+  write(root / "levels/tutorial/start.nw", start);
+  write(root / "direct.nw", start);
+  write(root / "levels/tutorial/next.nw", "GLEVNW01\nBOARD 0 0 1 0 AB\n");
+  write(root / "levels/next.nw", "GLEVNW01\nBOARD 0 0 1 0 AC\n");
+  write(root / "next.nw", "GLEVNW01\nBOARD 0 0 1 0 AD\n");
+
+  auto check_link = [&](const std::string& level, int expected_tile) {
+    Shell::Options options;
+    options.assets = root.string();
+    HeldWindow window;
+    Shell::Program program(*profile, options, window);
+    const bool started = program.start_offline(level, 30, 30);
+    CHECK(started);
+    if (!started) return;
+    window.keys.insert(Draw::Key::Right);
+    CHECK(program.tick());
+    CHECK(program.level_name() == "next.nw");
+    CHECK(program.world().level.tile(0, 0) == expected_tile);
+  };
+  check_link("start.nw", 1);
+  check_link((root / "levels/tutorial/start.nw").string(), 1);
+  check_link("direct.nw", 2);
+  fs::remove_all(root); // only the uniquely created, owned fixture directory
+}
+
 // Offline: a short-form gmap in levels/tutorial, no server. The centre part
 // first; walking right crosses into the next part at x 64 and stops at the
 // map's edge.
@@ -1857,6 +1894,7 @@ int main() {
   test_program_603_load_gani();
   test_program_603_level_link();
   test_offline();
+  test_offline_recursive_level_links();
   test_offline_finite_coordinate_movement();
   test_update_packages();
   test_downloads();
