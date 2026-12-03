@@ -192,7 +192,7 @@ void Rasterizer::drawClipped(const ClipVertex* poly, int count, const RasterStat
         fog = fog < 0 ? 0 : (fog > 1 ? 1 : fog);
         const uint32_t texel = !s.texture    ? packRgba(255, 255, 255)
                                : s.bilinear ? s.texture->sampleBilinear(u, v, s.clampTexture)
-                                            : s.texture->sample(u, v);
+                                            : s.texture->sample(u, v, s.clampTexture);
         if (s.alphaTest && alpha(texel) < 128) continue;  // cut-out foliage
         float r = red(texel) * s.color[0] * l[0];
         float g = green(texel) * s.color[1] * l[1];

@@ -5,9 +5,11 @@
 
 namespace graal3d::render {
 
-uint32_t Texture::sample(float u, float v) const {
+uint32_t Texture::sample(float u, float v, bool clamp) const {
   if (empty()) return packRgba(255, 255, 255);
-  float fu = u - std::floor(u), fv = v - std::floor(v);
+  if (!std::isfinite(u) || !std::isfinite(v)) return pixels[0];
+  const float fu = clamp ? std::clamp(u, 0.0f, 1.0f) : u - std::floor(u);
+  const float fv = clamp ? std::clamp(v, 0.0f, 1.0f) : v - std::floor(v);
   int x = int(fu * width), y = int(fv * height);
   if (x >= width) x = width - 1;
   if (y >= height) y = height - 1;

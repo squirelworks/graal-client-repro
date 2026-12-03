@@ -2056,6 +2056,25 @@ void testLabels() {
   CHECK(drawScene(f.frame(), dark, res).labels.empty());
 }
 
+void testNearestClamp() {
+  uint32_t pixels[9]{};
+  Rasterizer raster({pixels, 3, 3, 3});
+  Texture texture{2, 1, {packRgba(0, 0, 0), packRgba(255, 0, 0)}};
+  RasterState state;
+  state.texture = &texture;
+  state.bilinear = false;
+  const RasterVertex a{{-1, 1, -1}, 1.25f, 0.5f};
+  const RasterVertex b{{1, 1, -1}, 1.25f, 0.5f};
+  const RasterVertex c{{0, 1, 1}, 1.25f, 0.5f};
+  raster.drawTriangle(a, b, c, state);
+  CHECK(pixels[4] == packRgba(0, 0, 0));
+
+  raster.clear(0);
+  state.clampTexture = true;
+  raster.drawTriangle(a, b, c, state);
+  CHECK(pixels[4] == packRgba(255, 0, 0));
+}
+
 void testBilinear() {
   // One black and one white texel side by side.
   Texture t;
@@ -2070,6 +2089,9 @@ void testBilinear() {
   CHECK(red(t.sampleBilinear(0.0f, 0.5f)) == 128);
   CHECK(red(t.sampleBilinear(0.0f, 0.5f, true)) == 0);
   CHECK(red(t.sampleBilinear(1.0f, 0.5f, true)) == 255);
+  CHECK(red(t.sample(1.0f, 0.5f)) == 0);
+  CHECK(red(t.sample(1.0f, 0.5f, true)) == 255);
+  CHECK(red(t.sample(-0.25f, 0.5f, true)) == 0);
   // Repeats past 1 and below 0.
   CHECK(t.sampleBilinear(2.25f, 7.5f) == t.sampleBilinear(0.25f, 0.5f));
   CHECK(t.sampleBilinear(-0.75f, -3.5f) == t.sampleBilinear(0.25f, 0.5f));
@@ -2439,6 +2461,7 @@ int main() {
   testReadDts();
   testReadDif();
   testBilinear();
+  testNearestClamp();
   testLabels();
   testFtTrees();
   testStreamedTerrain();
