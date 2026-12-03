@@ -2065,6 +2065,25 @@ void testLabels() {
   CHECK(drawScene(f.frame(), dark, res).labels.empty());
 }
 
+void testAdditiveDoesNotWriteDepth() {
+  uint32_t pixels[9]{};
+  Rasterizer raster({pixels, 3, 3, 3});
+  auto triangle = [&](float depth, const RasterState& state) {
+    raster.drawTriangle({{-depth, depth, -depth}}, {{depth, depth, -depth}},
+                        {{0, depth, depth}}, state);
+  };
+
+  RasterState near;
+  near.additive = true;
+  near.color[1] = near.color[2] = 0;
+  RasterState far;
+  far.color[0] = far.color[1] = 0;
+  triangle(1, near);
+  CHECK(pixels[4] == packRgba(255, 0, 0));
+  triangle(2, far);
+  CHECK(pixels[4] == packRgba(0, 0, 255));
+}
+
 void testNearestClamp() {
   uint32_t pixels[9]{};
   Rasterizer raster({pixels, 3, 3, 3});
@@ -2471,6 +2490,7 @@ int main() {
   testReadDif();
   testBilinear();
   testNearestClamp();
+  testAdditiveDoesNotWriteDepth();
   testLabels();
   testFtTrees();
   testStreamedTerrain();
