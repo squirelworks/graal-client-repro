@@ -13,6 +13,7 @@ it (docs/assets.md has the reasons):
     bodies, swords, shields, hats, weapons, images, midis and sounds are
     looked up by the name a level, script or server gives, and a name may
     carry a sub folder (levels/ is searched with the name as given);
+  - MIDI tracks under midis/, which the music player searches after levels/midis/;
   - in the version folder itself, the files the code names (tile sheets,
     arrays, sprites, the default player pictures and weapons) and the map
     grids with their pictures (bigmap.txt, setmap names);
@@ -124,6 +125,8 @@ def keep(version, rel, full, folder):
     if BETA.match(version):
         return keep_beta(low)
     if low.startswith(KEEP_DIRS) or low in KEEP_PATHS:
+        return True
+    if low.startswith('midis/') and low.endswith('.mid'):
         return True
     if '/' in low:
         return False
