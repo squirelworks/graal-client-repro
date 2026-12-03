@@ -6,8 +6,9 @@
 RELEASES.md has one row per client with its newest release. Update a selected
 client only if the release job uploaded at least one ZIP for it. The ZIPS
 manifest holds space-separated archive paths from this run. Update the
-snapshot date when rows change. With --published-assets, verify the current
-uploads and include retained assets from the published release for this tag.
+snapshot date when rows change. An older numbered release does not replace a
+newer index row. With --published-assets, verify the current uploads and include
+retained assets from the published release for this tag.
 Does nothing if there is no RELEASES.md.
 """
 import argparse
@@ -31,6 +32,13 @@ ZIP_LABELS = (
 )
 
 
+def version_parts(level):
+    # Current release versions have three components; older tags can have four.
+    if re.fullmatch(r'[0-9]+(?:\.[0-9]+){2,3}', level):
+        return tuple(map(int, level.split('.')))
+    return None
+
+
 def update(text, version, folders, today, zips):
     names = {os.path.basename(zip_path) for zip_path in zips}
     downloads = {}
@@ -43,6 +51,7 @@ def update(text, version, folders, today, zips):
         if links:
             downloads[folder] = ' · '.join(links)
     level = version[1:] if version.startswith('v') else version
+    incoming = version_parts(level)
     out = []
     done = set()
     for line in text.split('\n'):
@@ -52,6 +61,10 @@ def update(text, version, folders, today, zips):
             if len(cells) >= 9:
                 match = re.match(r'\s*\[`([^`]+)`\]\(', cells[2])
                 if match and match[1] in downloads:
+                    existing = version_parts(cells[5].strip())
+                    if incoming is not None and existing is not None and incoming < existing:
+                        out.append(line)
+                        continue
                     folder = match[1]
                     cells[5] = f' {level} '
                     cells[6] = f' [{version}]({BASE}/tag/{version}) '
