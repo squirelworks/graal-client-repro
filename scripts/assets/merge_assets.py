@@ -45,6 +45,9 @@ def main():
         sys.exit(__doc__)
     out = sys.argv[1]
     sets = [a.split('=', 1) for a in sys.argv[2:]]
+    for ver, root in sets:
+        if not os.path.isdir(root):
+            sys.exit(f'{ver}: asset input directory does not exist or is not a directory: {root}')
     seen = {}  # exact relative path -> list of (version, path, hash, rel)
     for ver, root in sets:
         for rel, p in files(root):

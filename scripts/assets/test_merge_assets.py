@@ -31,5 +31,52 @@ class MergeAssetsTest(unittest.TestCase):
             self.assertEqual(sorted(p.name for p in (out / 'common/tiles').iterdir()), ['shared.png'])
 
 
+    def test_invalid_input_is_reported_before_any_output_is_written(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            earlier = root / 'earlier'
+            later = root / 'later'
+            earlier.mkdir()
+            later.mkdir()
+            (earlier / 'shared.png').write_bytes(b'synthetic shared bytes')
+            (later / 'shared.png').write_bytes(b'synthetic shared bytes')
+            (earlier / 'old.png').write_bytes(b'synthetic old tiles')
+            not_a_dir = root / 'not-a-dir'
+            not_a_dir.write_bytes(b'wrong input type')
+
+            def merge(out, source):
+                return subprocess.run(
+                    [sys.executable, str(Path(__file__).with_name('merge_assets.py')), str(out), f'old={earlier}', f'new={source}'],
+                    capture_output=True, text=True, check=False,
+                )
+
+            for invalid in (root / 'missing', not_a_dir):
+                with self.subTest(invalid=invalid.name):
+                    out = root / f'out-{invalid.name}'
+                    result = merge(out, invalid)
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn('new: asset input directory', result.stderr)
+                    self.assertFalse(out.exists())
+
+                    existing = root / f'existing-{invalid.name}'
+                    (existing / 'old').mkdir(parents=True)
+                    sentinel = existing / 'old' / 'old.png'
+                    sentinel.write_bytes(b'previous merged output')
+                    before = sorted(p.relative_to(existing) for p in existing.rglob('*'))
+                    result = merge(existing, invalid)
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn('new: asset input directory', result.stderr)
+                    self.assertEqual(
+                        sorted(p.relative_to(existing) for p in existing.rglob('*')), before,
+                    )
+                    self.assertEqual(sentinel.read_bytes(), b'previous merged output')
+
+            out = root / 'valid'
+            result = merge(out, later)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual((out / 'common' / 'shared.png').read_bytes(), b'synthetic shared bytes')
+            self.assertEqual((out / 'old' / 'old.png').read_bytes(), b'synthetic old tiles')
+
+
 if __name__ == '__main__':
     unittest.main()
